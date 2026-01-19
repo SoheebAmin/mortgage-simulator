@@ -236,7 +236,7 @@ col_metric, col_scenarios = st.columns([1, 2])
 with col_metric:
     metric_choice = st.radio(
         "Show metric:",
-        ["Net Worth", "Home Equity", "Investment Value", "Total Cash Invested"],
+        ["Net Worth", "Home Equity", "Stocks Value", "Total Cash Invested"],
         horizontal=True
     )
 
@@ -264,7 +264,7 @@ metric_columns = {
         "5.17-Year Payoff": "5yr_equity",
         "Rent Only": None,  # No equity for rent
     },
-    "Investment Value": {
+    "Stocks Value": {
         "30-Year Mortgage": "30yr_invested",
         "15-Year Mortgage": "15yr_invested",
         "5.17-Year Payoff": "5yr_invested",
