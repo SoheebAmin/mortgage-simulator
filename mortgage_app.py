@@ -230,33 +230,34 @@ st.markdown("**Your House**: 6169 Arbor Green Dr, Oakville, MO 63129 | **Purchas
 # =============================================================================
 st.header("📈 Comparison Over 30 Years")
 
-# Controls row
-col_metric, col_scenarios = st.columns([1, 2])
+# Controls in a clean grouped layout
+col_left, col_right = st.columns([1, 1])
 
-with col_metric:
-    metric_cols = st.columns([3, 1])
-    with metric_cols[0]:
+with col_left:
+    st.markdown("##### 📊 Metric & View")
+    ctrl_cols = st.columns([2, 1])
+    with ctrl_cols[0]:
         metric_choice = st.radio(
-            "Show metric:",
+            "Metric:",
             ["Net Worth", "Home Equity", "Stocks Value", "Total Cash Invested"],
-            horizontal=True
+            horizontal=False,
+            label_visibility="collapsed"
         )
-    with metric_cols[1]:
+    with ctrl_cols[1]:
         view_mode = st.radio(
             "View:",
             ["Total", "Yearly"],
-            horizontal=True
+            horizontal=False
         )
 
-with col_scenarios:
-    st.markdown("**Scenarios to compare:**")
-    scenario_cols = st.columns(4)
-    show_30yr = scenario_cols[0].checkbox("30-Year", value=True)
-    show_15yr = scenario_cols[1].checkbox("15-Year", value=True)
-    show_5yr = scenario_cols[2].checkbox("5.17-Year", value=True)
-    show_rent = scenario_cols[3].checkbox("Rent Only", value=True)
-
-st.caption("🖱️ Scroll to zoom • Drag to pan • Double-click to reset")
+with col_right:
+    st.markdown("##### 📈 Scenarios")
+    sc_cols = st.columns(4)
+    show_30yr = sc_cols[0].checkbox("30-Yr", value=True)
+    show_15yr = sc_cols[1].checkbox("15-Yr", value=True)
+    show_5yr = sc_cols[2].checkbox("5.17-Yr", value=True)
+    show_rent = sc_cols[3].checkbox("Rent", value=True)
+    st.caption("🖱️ Scroll to zoom • Drag to pan • Double-click to reset")
 
 # Map metric choice to data columns
 metric_columns = {
