@@ -159,12 +159,24 @@ def run_simulation():
         s = scenarios["Rent Only"]
         if m % 12 == 1 and m > 1:
             s["rent"] *= (1 + annual_rent_increase)
+        # Renter does NOT pay hidden costs (no property tax, insurance, repairs, HOA)
         housing_cost = s["rent"] + s["renter_ins"]
         s["total_rent"] += housing_cost
         investable = month_budget - housing_cost
-        if investable > 0:
+        
+        if investable >= 0:
+            # Can afford rent, invest the rest
             s["total_invested"] += investable
-        s["invested"] = (s["invested"] + max(0, investable)) * (1 + monthly_invest_return)
+            s["invested"] = (s["invested"] + investable) * (1 + monthly_invest_return)
+        else:
+            # Rent exceeds budget - must liquidate investments!
+            shortfall = abs(investable)
+            s["total_invested"] -= shortfall  # Track as negative contribution
+            # First apply growth, then withdraw
+            s["invested"] = s["invested"] * (1 + monthly_invest_return) - shortfall
+            # Can't go below zero
+            if s["invested"] < 0:
+                s["invested"] = 0
 
         # Snapshot every year (including year 0 start)
         if m % 12 == 0:
