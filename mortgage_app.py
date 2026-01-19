@@ -33,13 +33,10 @@ REPAIRS = 200       # $2,400/year
 HOA = 29.17         # $350/year
 HIDDEN_COSTS = PROP_TAX + INSURANCE + REPAIRS + HOA  # $929.17
 
-# Extra payment schedule (your actual 5.17-year payoff)
-EXTRA_PAYMENT_MONTHS = 62
-AVG_EXTRA_PAYMENT = 4436.10
-
-# Budget pools
-POOL_YRS_1_5 = PMT_15YR + AVG_EXTRA_PAYMENT + HIDDEN_COSTS  # ~$9,063.12
-POOL_YRS_6_30 = PMT_15YR + HIDDEN_COSTS  # ~$4,627.02
+# Minimum budget = 15-year mortgage + hidden costs (most expensive required payment)
+MIN_BUDGET = PMT_15YR + HIDDEN_COSTS  # ~$4,627.02
+# Default budget = your aggressive 5.17-year payoff amount
+DEFAULT_BUDGET = PMT_15YR + 4436.10 + HIDDEN_COSTS  # ~$9,063.12
 
 MONTHS = 360  # 30 years
 
@@ -72,12 +69,26 @@ rent_increase = st.sidebar.slider(
     help="Historical average rent increase is 3-4%"
 )
 
+st.sidebar.subheader("💵 Housing/Investment Budget")
+st.sidebar.caption(f"Min: ${MIN_BUDGET:,.0f}/mo (covers 15-yr mortgage + costs)")
+monthly_budget_base = st.sidebar.slider(
+    "Monthly Budget ($)",
+    min_value=int(MIN_BUDGET), max_value=15000, value=int(DEFAULT_BUDGET), step=100,
+    help=f"Total cash available for housing OR investment each month. Default ${DEFAULT_BUDGET:,.0f} is your aggressive 5.17-year payoff amount."
+)
+budget_increase = st.sidebar.slider(
+    "Annual Budget Increase (%)",
+    min_value=0.0, max_value=5.0, value=0.0, step=0.1,
+    help="Simulates income growth. Budget increases by this % each year."
+)
+
 # Convert percentages to decimals
 annual_invest_return = market_return / 100
 monthly_invest_return = (1 + annual_invest_return)**(1/12) - 1
 annual_home_appreciation = home_appreciation / 100
 monthly_home_appreciation = (1 + annual_home_appreciation)**(1/12) - 1
 annual_rent_increase = rent_increase / 100
+annual_budget_increase = budget_increase / 100
 
 # =============================================================================
 # SIMULATION ENGINE
@@ -105,9 +116,14 @@ def run_simulation():
 
     results = []
     current_home_value = HOME_VALUE_START
+    current_budget = monthly_budget_base  # Start with base budget
 
     for m in range(1, MONTHS + 1):
-        month_budget = POOL_YRS_1_5 if m <= EXTRA_PAYMENT_MONTHS else POOL_YRS_6_30
+        # Budget increases annually (at start of each new year after year 1)
+        if m % 12 == 1 and m > 1:
+            current_budget *= (1 + annual_budget_increase)
+        
+        month_budget = current_budget
         current_home_value *= (1 + monthly_home_appreciation)
         
         # 1. 30-Year Scenario
@@ -140,15 +156,18 @@ def run_simulation():
             s["total_invested"] += investable
         s["invested"] = (s["invested"] + max(0, investable)) * (1 + monthly_invest_return)
 
-        # 3. 5.17-Year Payoff
+        # 3. 5.17-Year Payoff (pays mortgage as aggressively as budget allows)
         s = scenarios["5.17-Year Payoff"]
         if s["balance"] > 0:
             interest = s["balance"] * s["rate"]
             s["total_interest"] += interest
-            principal = min(s["balance"], (month_budget - HIDDEN_COSTS) - interest)
+            # Use ALL available budget (minus hidden costs) to pay down mortgage
+            max_toward_mortgage = month_budget - HIDDEN_COSTS
+            principal = min(s["balance"], max_toward_mortgage - interest)
             s["balance"] -= principal
-            housing_cost = month_budget
+            housing_cost = interest + principal + HIDDEN_COSTS  # Actual amount spent on housing
         else:
+            # Mortgage paid off - only hidden costs
             housing_cost = HIDDEN_COSTS
         investable = month_budget - housing_cost
         if investable > 0:
@@ -566,7 +585,7 @@ st.dataframe(display_df, use_container_width=True, hide_index=True)
 # =============================================================================
 st.header("📅 Annual Investment by Scenario")
 
-# Calculate yearly investments
+# Calculate yearly investments (simplified view based on current budget settings)
 yearly_invest = {
     "30-Year Mortgage": [],
     "15-Year Mortgage": [],
@@ -575,8 +594,26 @@ yearly_invest = {
 }
 yearly_labels = []
 
+# Track mortgage payoff timing for 5.17-year scenario
+# At default budget ~$9063, it pays off in ~62 months (5.17 years)
+# At minimum budget ~$4627, it's the same as 15-year (180 months)
+if monthly_budget_base > MIN_BUDGET:
+    # Estimate payoff time based on aggressive payments
+    # Monthly extra = budget - (PMT_15YR + HIDDEN_COSTS)
+    monthly_extra = monthly_budget_base - MIN_BUDGET
+    if monthly_extra > 0:
+        # Rough estimate of payoff months (simplified)
+        est_payoff_years = max(1, min(15, 180 / (1 + monthly_extra / PMT_15YR * 2)))
+    else:
+        est_payoff_years = 15
+else:
+    est_payoff_years = 15
+
 for year in range(1, 31):
     yearly_labels.append(2025 + year)  # Actual calendar years (2026-2055)
+    # Budget for this year (grows annually)
+    year_budget = monthly_budget_base * ((1 + annual_budget_increase) ** (year - 1))
+    
     for scenario in yearly_invest.keys():
         if scenario == "Rent Only":
             # Rent increases each year
@@ -590,22 +627,14 @@ for year in range(1, 31):
             else:
                 monthly_housing = HIDDEN_COSTS
         else:  # 5.17-Year Payoff
-            if year <= 5:
-                # During payoff, all money goes to house
+            if year <= est_payoff_years:
+                # During payoff, all available goes to house
                 yearly_invest[scenario].append(0)
                 continue
-            elif year == 6:
-                # Partial year (months 63-72)
-                monthly_housing = HIDDEN_COSTS
             else:
                 monthly_housing = HIDDEN_COSTS
         
-        if year <= 5:
-            budget = POOL_YRS_1_5
-        else:
-            budget = POOL_YRS_6_30
-        
-        annual_investable = max(0, (budget - monthly_housing) * 12)
+        annual_investable = max(0, (year_budget - monthly_housing) * 12)
         yearly_invest[scenario].append(annual_investable)
 
 # Create yearly investment chart
@@ -614,8 +643,11 @@ fig3 = go.Figure()
 for scenario, values in yearly_invest.items():
     # Pad to 30 values if needed
     while len(values) < 30:
+        # Use the last year's budget with growth
+        year_idx = len(values)
+        year_budget = monthly_budget_base * ((1 + annual_budget_increase) ** year_idx)
         if scenario == "5.17-Year Payoff":
-            values.append((POOL_YRS_6_30 - HIDDEN_COSTS) * 12)
+            values.append((year_budget - HIDDEN_COSTS) * 12)
         else:
             values.append(values[-1] if values else 0)
     
@@ -670,8 +702,8 @@ st.plotly_chart(fig3, use_container_width=True, config={
 st.header("🔑 Key Insights")
 
 # Calculate key metrics for insights
-annual_invest_30yr = (POOL_YRS_1_5 - PMT_30YR - HIDDEN_COSTS) * 12
-annual_invest_after_payoff = (POOL_YRS_6_30 - HIDDEN_COSTS) * 12
+annual_invest_30yr = (monthly_budget_base - PMT_30YR - HIDDEN_COSTS) * 12
+annual_invest_after_payoff = (monthly_budget_base - HIDDEN_COSTS) * 12
 
 if winner == "30-Year Mortgage":
     st.success(f"### 🏆 Why 30-Year Mortgage Wins at {market_return}% Market Return")
@@ -753,7 +785,8 @@ with st.expander("📌 Fixed Parameters (Your Actual Numbers)"):
     | Insurance | $200/month |
     | Repairs/Maintenance | $200/month |
     | HOA | $29.17/month |
-    | Extra Payment (Months 1-62) | $4,436.10/month avg |
-    | Budget (Years 1-5) | ${POOL_YRS_1_5:,.2f}/month |
-    | Budget (Years 6-30) | ${POOL_YRS_6_30:,.2f}/month |
+    | Hidden Costs Total | ${HIDDEN_COSTS:,.2f}/month |
+    | **Minimum Budget Required** | ${MIN_BUDGET:,.2f}/month |
+    | **Current Budget (adjustable)** | ${monthly_budget_base:,.0f}/month |
+    | **Budget Annual Increase** | {budget_increase:.1f}% |
     """)
