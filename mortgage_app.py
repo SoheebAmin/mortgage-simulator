@@ -241,12 +241,13 @@ with col_metric:
     )
 
 with col_scenarios:
-    st.markdown("**Scenarios to compare:**")
-    scenario_cols = st.columns(4)
-    show_30yr = scenario_cols[0].checkbox("30-Year", value=True)
-    show_15yr = scenario_cols[1].checkbox("15-Year", value=True)
-    show_5yr = scenario_cols[2].checkbox("5.17-Year", value=True)
-    show_rent = scenario_cols[3].checkbox("Rent Only", value=True)
+    all_scenarios = ["30-Year Mortgage", "15-Year Mortgage", "5.17-Year Payoff", "Rent Only"]
+    selected_scenarios = st.multiselect(
+        "Select scenarios to compare (2 for shaded difference):",
+        all_scenarios,
+        default=all_scenarios,
+        max_selections=4
+    )
 
 st.caption("🖱️ Scroll to zoom • Drag to pan • Double-click to reset")
 
@@ -287,40 +288,85 @@ colors = {
     "Rent Only": "#EE5A5A"           # Red
 }
 
-scenarios_to_show = []
-if show_30yr:
-    scenarios_to_show.append("30-Year Mortgage")
-if show_15yr:
-    scenarios_to_show.append("15-Year Mortgage")
-if show_5yr:
-    scenarios_to_show.append("5.17-Year Payoff")
-if show_rent:
-    scenarios_to_show.append("Rent Only")
+scenarios_to_show = selected_scenarios
 
 if not scenarios_to_show:
     st.warning("Please select at least one scenario to display.")
 
-for scenario in scenarios_to_show:
-    col_name = metric_columns[metric_choice][scenario]
-    if col_name is None:
-        # For rent with home equity, show zeros
-        y_data = [0] * len(df)
+# If exactly 2 scenarios selected, add shaded area between them
+if len(scenarios_to_show) == 2:
+    scenario1, scenario2 = scenarios_to_show
+    col1 = metric_columns[metric_choice][scenario1]
+    col2 = metric_columns[metric_choice][scenario2]
+    
+    y1 = df[col1] if col1 else [0] * len(df)
+    y2 = df[col2] if col2 else [0] * len(df)
+    
+    # Determine which is higher/lower for fill coloring
+    if y1.iloc[-1] > y2.iloc[-1]:
+        upper_scenario, lower_scenario = scenario1, scenario2
+        upper_y, lower_y = y1, y2
     else:
-        y_data = df[col_name]
+        upper_scenario, lower_scenario = scenario2, scenario1
+        upper_y, lower_y = y2, y1
+    
+    # Add shaded area (fill between)
+    fig.add_trace(go.Scatter(
+        x=df["Year"],
+        y=upper_y,
+        mode='lines',
+        name=f'{upper_scenario} (higher)',
+        line=dict(color=colors[upper_scenario], width=3),
+        hovertemplate=f"<b>{upper_scenario}</b><br>{metric_choice}: $%{{y:,.0f}}<extra></extra>"
+    ))
     
     fig.add_trace(go.Scatter(
         x=df["Year"],
-        y=y_data,
-        mode='lines+markers',
-        name=scenario,
-        line=dict(color=colors[scenario], width=3),
-        marker=dict(size=8),
-        hovertemplate=f"<b>{scenario}</b><br>{metric_choice}: $%{{y:,.0f}}<extra></extra>"
+        y=lower_y,
+        mode='lines',
+        name=f'{lower_scenario} (lower)',
+        line=dict(color=colors[lower_scenario], width=3),
+        fill='tonexty',
+        fillcolor='rgba(128, 128, 128, 0.2)',
+        hovertemplate=f"<b>{lower_scenario}</b><br>{metric_choice}: $%{{y:,.0f}}<extra></extra>"
     ))
+    
+    # Add difference annotation at the end
+    diff = abs(upper_y.iloc[-1] - lower_y.iloc[-1])
+    fig.add_annotation(
+        x=2055, y=(upper_y.iloc[-1] + lower_y.iloc[-1]) / 2,
+        text=f"Difference: ${diff:,.0f}",
+        showarrow=True,
+        arrowhead=2,
+        ax=50,
+        ay=0,
+        font=dict(size=12, color="white"),
+        bgcolor="rgba(0,0,0,0.7)",
+        borderpad=4,
+    )
+
+else:
+    # Normal display for 1, 3, or 4 scenarios
+    for scenario in scenarios_to_show:
+        col_name = metric_columns[metric_choice][scenario]
+        if col_name is None:
+            y_data = [0] * len(df)
+        else:
+            y_data = df[col_name]
+        
+        fig.add_trace(go.Scatter(
+            x=df["Year"],
+            y=y_data,
+            mode='lines+markers',
+            name=scenario,
+            line=dict(color=colors[scenario], width=3),
+            marker=dict(size=8),
+            hovertemplate=f"<b>{scenario}</b><br>{metric_choice}: $%{{y:,.0f}}<extra></extra>"
+        ))
 
 # Calculate y-axis max based on selected scenarios and metric
 y_values = []
-for scenario in scenarios_to_show:
+for scenario in selected_scenarios:
     col_name = metric_columns[metric_choice][scenario]
     if col_name is not None:
         y_values.extend(df[col_name].tolist())
