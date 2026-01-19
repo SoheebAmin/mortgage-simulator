@@ -33,10 +33,17 @@ REPAIRS = 200       # $2,400/year
 HOA = 29.17         # $350/year
 HIDDEN_COSTS = PROP_TAX + INSURANCE + REPAIRS + HOA  # $929.17
 
+# 5-Year Payoff: Calculate exact payment to pay off in 60 months
+# Formula: PMT = P * [r(1+r)^n] / [(1+r)^n - 1]
+PAYOFF_5YR_MONTHS = 60
+_monthly_rate = RATE_15YR / 12
+_factor = (1 + _monthly_rate) ** PAYOFF_5YR_MONTHS
+PMT_5YR = LOAN_AMOUNT * (_monthly_rate * _factor) / (_factor - 1)  # ~$8,306.67/month toward mortgage
+
 # Minimum budget = 15-year mortgage + hidden costs (most expensive required payment)
 MIN_BUDGET = PMT_15YR + HIDDEN_COSTS  # ~$4,627.02
-# Default budget = your aggressive 5.17-year payoff amount
-DEFAULT_BUDGET = PMT_15YR + 4436.10 + HIDDEN_COSTS  # ~$9,063.12
+# Default budget = 5-year aggressive payoff (mortgage payment + hidden costs)
+DEFAULT_BUDGET = PMT_5YR + HIDDEN_COSTS  # ~$9,235.84/month
 
 MONTHS = 360  # 30 years
 
@@ -74,7 +81,7 @@ st.sidebar.caption(f"Min: ${MIN_BUDGET:,.0f}/mo (covers 15-yr mortgage + costs)"
 monthly_budget_base = st.sidebar.slider(
     "Monthly Budget ($)",
     min_value=int(MIN_BUDGET), max_value=15000, value=int(DEFAULT_BUDGET), step=100,
-    help=f"Total cash available for housing OR investment each month. Default ${DEFAULT_BUDGET:,.0f} is your aggressive 5.17-year payoff amount."
+    help=f"Total cash available for housing OR investment each month. Default ${DEFAULT_BUDGET:,.0f} is your 5-year aggressive payoff amount."
 )
 budget_increase = st.sidebar.slider(
     "Annual Budget Increase (%)",
@@ -103,7 +110,7 @@ def run_simulation():
             "invested": 0, "balance": LOAN_AMOUNT, "rate": RATE_15YR/12, 
             "pmt": PMT_15YR, "total_invested": 0, "total_interest": 0
         },
-        "5.17-Year Payoff": {
+        "5-Year Payoff": {
             "invested": 0, "balance": LOAN_AMOUNT, "rate": RATE_15YR/12, 
             "pmt": PMT_15YR, "total_invested": 0, "total_interest": 0
         },
@@ -156,8 +163,8 @@ def run_simulation():
             s["total_invested"] += investable
         s["invested"] = (s["invested"] + max(0, investable)) * (1 + monthly_invest_return)
 
-        # 3. 5.17-Year Payoff (pays mortgage as aggressively as budget allows)
-        s = scenarios["5.17-Year Payoff"]
+        # 3. 5-Year Payoff (pays mortgage as aggressively as budget allows)
+        s = scenarios["5-Year Payoff"]
         if s["balance"] > 0:
             interest = s["balance"] * s["rate"]
             s["total_interest"] += interest
@@ -213,11 +220,11 @@ def run_simulation():
                 "15yr_equity": current_home_value - scenarios["15-Year Mortgage"]["balance"],
                 "15yr_invested": scenarios["15-Year Mortgage"]["invested"],
                 "15yr_capital": scenarios["15-Year Mortgage"]["total_invested"],
-                # 5.17-Year
-                "5.17-Year Payoff": (current_home_value - scenarios["5.17-Year Payoff"]["balance"]) + scenarios["5.17-Year Payoff"]["invested"],
-                "5yr_equity": current_home_value - scenarios["5.17-Year Payoff"]["balance"],
-                "5yr_invested": scenarios["5.17-Year Payoff"]["invested"],
-                "5yr_capital": scenarios["5.17-Year Payoff"]["total_invested"],
+                # 5-Year
+                "5-Year Payoff": (current_home_value - scenarios["5-Year Payoff"]["balance"]) + scenarios["5-Year Payoff"]["invested"],
+                "5yr_equity": current_home_value - scenarios["5-Year Payoff"]["balance"],
+                "5yr_invested": scenarios["5-Year Payoff"]["invested"],
+                "5yr_capital": scenarios["5-Year Payoff"]["total_invested"],
                 # Rent Only
                 "Rent Only": scenarios["Rent Only"]["invested"],
                 "rent_invested": scenarios["Rent Only"]["invested"],
@@ -236,7 +243,7 @@ def run_simulation():
         "15yr_equity": DOWN_PAYMENT,
         "15yr_invested": 0,
         "15yr_capital": 0,
-        "5.17-Year Payoff": DOWN_PAYMENT,
+        "5-Year Payoff": DOWN_PAYMENT,
         "5yr_equity": DOWN_PAYMENT,
         "5yr_invested": 0,
         "5yr_capital": 0,
@@ -286,7 +293,7 @@ with col_right:
     sc_cols = st.columns(4)
     show_30yr = sc_cols[0].checkbox("30-Yr", value=True)
     show_15yr = sc_cols[1].checkbox("15-Yr", value=True)
-    show_5yr = sc_cols[2].checkbox("5.17-Yr", value=True)
+    show_5yr = sc_cols[2].checkbox("5-Yr", value=True)
     show_rent = sc_cols[3].checkbox("Rent", value=True)
     st.caption("🖱️ Scroll to zoom • Drag to pan • Double-click to reset")
 
@@ -295,25 +302,25 @@ metric_columns = {
     "Net Worth": {
         "30-Year Mortgage": "30-Year Mortgage",
         "15-Year Mortgage": "15-Year Mortgage",
-        "5.17-Year Payoff": "5.17-Year Payoff",
+        "5-Year Payoff": "5-Year Payoff",
         "Rent Only": "Rent Only",
     },
     "Home Equity": {
         "30-Year Mortgage": "30yr_equity",
         "15-Year Mortgage": "15yr_equity",
-        "5.17-Year Payoff": "5yr_equity",
+        "5-Year Payoff": "5yr_equity",
         "Rent Only": None,  # No equity for rent
     },
     "Stocks Value": {
         "30-Year Mortgage": "30yr_invested",
         "15-Year Mortgage": "15yr_invested",
-        "5.17-Year Payoff": "5yr_invested",
+        "5-Year Payoff": "5yr_invested",
         "Rent Only": "rent_invested",
     },
     "Total Cash Invested": {
         "30-Year Mortgage": "30yr_capital",
         "15-Year Mortgage": "15yr_capital",
-        "5.17-Year Payoff": "5yr_capital",
+        "5-Year Payoff": "5yr_capital",
         "Rent Only": "rent_capital",
     },
 }
@@ -323,7 +330,7 @@ fig = go.Figure()
 colors = {
     "30-Year Mortgage": "#FF9F43",   # Orange
     "15-Year Mortgage": "#7BED9F",   # Light Green
-    "5.17-Year Payoff": "#2E8B57",   # Dark Green
+    "5-Year Payoff": "#2E8B57",   # Dark Green
     "Rent Only": "#EE5A5A"           # Red
 }
 
@@ -333,7 +340,7 @@ if show_30yr:
 if show_15yr:
     scenarios_to_show.append("15-Year Mortgage")
 if show_5yr:
-    scenarios_to_show.append("5.17-Year Payoff")
+    scenarios_to_show.append("5-Year Payoff")
 if show_rent:
     scenarios_to_show.append("Rent Only")
 
@@ -430,7 +437,7 @@ final_row = df.iloc[-1]
 scenario_values = {
     "30-Year Mortgage": final_row["30-Year Mortgage"],
     "15-Year Mortgage": final_row["15-Year Mortgage"],
-    "5.17-Year Payoff": final_row["5.17-Year Payoff"],
+    "5-Year Payoff": final_row["5-Year Payoff"],
     "Rent Only": final_row["Rent Only"]
 }
 winner = max(scenario_values, key=scenario_values.get)
@@ -472,7 +479,7 @@ col1, col2, col3, col4 = st.columns(4)
 # Get capital invested from scenarios dict
 capital_30yr = scenarios["30-Year Mortgage"]["total_invested"] + DOWN_PAYMENT + CLOSING_COSTS + (HIDDEN_COSTS * MONTHS)
 capital_15yr = scenarios["15-Year Mortgage"]["total_invested"] + DOWN_PAYMENT + CLOSING_COSTS + (HIDDEN_COSTS * MONTHS)
-capital_5yr = scenarios["5.17-Year Payoff"]["total_invested"] + DOWN_PAYMENT + CLOSING_COSTS + (HIDDEN_COSTS * MONTHS)
+capital_5yr = scenarios["5-Year Payoff"]["total_invested"] + DOWN_PAYMENT + CLOSING_COSTS + (HIDDEN_COSTS * MONTHS)
 capital_rent = scenarios["Rent Only"]["total_invested"]
 
 with col1:
@@ -493,11 +500,11 @@ with col2:
     )
 with col3:
     render_scenario_card(
-        "5.17-Year Payoff",
-        scenario_values["5.17-Year Payoff"],
+        "5-Year Payoff",
+        scenario_values["5-Year Payoff"],
         capital_5yr,
-        rankings["5.17-Year Payoff"],
-        winner_value - scenario_values["5.17-Year Payoff"]
+        rankings["5-Year Payoff"],
+        winner_value - scenario_values["5-Year Payoff"]
     )
 with col4:
     render_scenario_card(
@@ -589,25 +596,13 @@ st.header("📅 Annual Investment by Scenario")
 yearly_invest = {
     "30-Year Mortgage": [],
     "15-Year Mortgage": [],
-    "5.17-Year Payoff": [],
+    "5-Year Payoff": [],
     "Rent Only": []
 }
 yearly_labels = []
 
-# Track mortgage payoff timing for 5.17-year scenario
-# At default budget ~$9063, it pays off in ~62 months (5.17 years)
-# At minimum budget ~$4627, it's the same as 15-year (180 months)
-if monthly_budget_base > MIN_BUDGET:
-    # Estimate payoff time based on aggressive payments
-    # Monthly extra = budget - (PMT_15YR + HIDDEN_COSTS)
-    monthly_extra = monthly_budget_base - MIN_BUDGET
-    if monthly_extra > 0:
-        # Rough estimate of payoff months (simplified)
-        est_payoff_years = max(1, min(15, 180 / (1 + monthly_extra / PMT_15YR * 2)))
-    else:
-        est_payoff_years = 15
-else:
-    est_payoff_years = 15
+# 5-Year scenario always pays off in exactly 5 years at default budget
+est_payoff_years = 5
 
 for year in range(1, 31):
     yearly_labels.append(2025 + year)  # Actual calendar years (2026-2055)
@@ -626,7 +621,7 @@ for year in range(1, 31):
                 monthly_housing = PMT_15YR + HIDDEN_COSTS
             else:
                 monthly_housing = HIDDEN_COSTS
-        else:  # 5.17-Year Payoff
+        else:  # 5-Year Payoff
             if year <= est_payoff_years:
                 # During payoff, all available goes to house
                 yearly_invest[scenario].append(0)
@@ -646,7 +641,7 @@ for scenario, values in yearly_invest.items():
         # Use the last year's budget with growth
         year_idx = len(values)
         year_budget = monthly_budget_base * ((1 + annual_budget_increase) ** year_idx)
-        if scenario == "5.17-Year Payoff":
+        if scenario == "5-Year Payoff":
             values.append((year_budget - HIDDEN_COSTS) * 12)
         else:
             values.append(values[-1] if values else 0)
@@ -722,7 +717,7 @@ if winner == "30-Year Mortgage":
         """)
     with col2:
         st.markdown(f"""
-        **To make 5.17-Year Payoff win:**
+        **To make 5-Year Payoff win:**
         - Lower the market return slider below **~{RATE_15YR*100:.1f}%**
         - When market return ≈ mortgage rate, paying off fast wins
         - The "guaranteed" return of avoiding interest becomes competitive
@@ -737,8 +732,8 @@ elif winner == "15-Year Mortgage":
     - At current {market_return}% return, this balances well against 30-year
     """)
 
-elif winner == "5.17-Year Payoff":
-    st.success(f"### 🏆 Why 5.17-Year Payoff Wins at {market_return}% Market Return")
+elif winner == "5-Year Payoff":
+    st.success(f"### 🏆 Why 5-Year Payoff Wins at {market_return}% Market Return")
     col1, col2 = st.columns(2)
     with col1:
         st.markdown(f"""
