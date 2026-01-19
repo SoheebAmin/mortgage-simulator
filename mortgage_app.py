@@ -1,0 +1,717 @@
+import streamlit as st
+import pandas as pd
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+
+# =============================================================================
+# PAGE CONFIG
+# =============================================================================
+st.set_page_config(
+    page_title="Mortgage vs Investment Calculator",
+    page_icon="🏠",
+    layout="wide"
+)
+
+# =============================================================================
+# FIXED VALUES (Your actual house - May 2025)
+# =============================================================================
+HOME_VALUE_START = 500_000
+DOWN_PAYMENT = 75_000
+CLOSING_COSTS = 7_000
+LOAN_AMOUNT = 424_500
+
+RATE_30YR = 0.07
+RATE_15YR = 0.065
+
+PMT_30YR = 2824.21
+PMT_15YR = 3697.85
+
+# Hidden costs (monthly)
+PROP_TAX = 500      # ~$6,000/year actual for 63129
+INSURANCE = 200     # $2,400/year
+REPAIRS = 200       # $2,400/year
+HOA = 29.17         # $350/year
+HIDDEN_COSTS = PROP_TAX + INSURANCE + REPAIRS + HOA  # $929.17
+
+# Extra payment schedule (your actual 5.17-year payoff)
+EXTRA_PAYMENT_MONTHS = 62
+AVG_EXTRA_PAYMENT = 4436.10
+
+# Budget pools
+POOL_YRS_1_5 = PMT_15YR + AVG_EXTRA_PAYMENT + HIDDEN_COSTS  # ~$9,063.12
+POOL_YRS_6_30 = PMT_15YR + HIDDEN_COSTS  # ~$4,627.02
+
+MONTHS = 360  # 30 years
+
+# =============================================================================
+# SIDEBAR - SLIDERS
+# =============================================================================
+st.sidebar.header("📊 Adjust Assumptions")
+
+st.sidebar.subheader("Investment & Appreciation")
+market_return = st.sidebar.slider(
+    "Annual Market Return (%)",
+    min_value=5.0, max_value=12.0, value=10.4, step=0.1,
+    help="S&P 500 historical average is ~10.4%. Conservative: 7%, Optimistic: 12%"
+)
+home_appreciation = st.sidebar.slider(
+    "Annual Home Appreciation (%)",
+    min_value=2.0, max_value=6.0, value=3.8, step=0.1,
+    help="Oakville, MO historical average is ~3.8%"
+)
+
+st.sidebar.subheader("Rent Assumptions (Scenario 4)")
+initial_rent = st.sidebar.slider(
+    "Initial Monthly Rent ($)",
+    min_value=2500, max_value=4000, value=3200, step=50,
+    help="Market rate for a 4BR ~3,800 sq ft in Oakville, MO"
+)
+rent_increase = st.sidebar.slider(
+    "Annual Rent Increase (%)",
+    min_value=2.0, max_value=5.0, value=3.5, step=0.1,
+    help="Historical average rent increase is 3-4%"
+)
+
+# Convert percentages to decimals
+annual_invest_return = market_return / 100
+monthly_invest_return = (1 + annual_invest_return)**(1/12) - 1
+annual_home_appreciation = home_appreciation / 100
+monthly_home_appreciation = (1 + annual_home_appreciation)**(1/12) - 1
+annual_rent_increase = rent_increase / 100
+
+# =============================================================================
+# SIMULATION ENGINE
+# =============================================================================
+def run_simulation():
+    scenarios = {
+        "30-Year Mortgage": {
+            "invested": 0, "balance": LOAN_AMOUNT, "rate": RATE_30YR/12, 
+            "pmt": PMT_30YR, "total_invested": 0, "total_interest": 0
+        },
+        "15-Year Mortgage": {
+            "invested": 0, "balance": LOAN_AMOUNT, "rate": RATE_15YR/12, 
+            "pmt": PMT_15YR, "total_invested": 0, "total_interest": 0
+        },
+        "5.17-Year Payoff": {
+            "invested": 0, "balance": LOAN_AMOUNT, "rate": RATE_15YR/12, 
+            "pmt": PMT_15YR, "total_invested": 0, "total_interest": 0
+        },
+        "Rent Only": {
+            "invested": DOWN_PAYMENT + CLOSING_COSTS, "rent": initial_rent, 
+            "renter_ins": 25, "total_invested": DOWN_PAYMENT + CLOSING_COSTS,
+            "total_rent": 0
+        }
+    }
+
+    results = []
+    current_home_value = HOME_VALUE_START
+
+    for m in range(1, MONTHS + 1):
+        month_budget = POOL_YRS_1_5 if m <= EXTRA_PAYMENT_MONTHS else POOL_YRS_6_30
+        current_home_value *= (1 + monthly_home_appreciation)
+        
+        # 1. 30-Year Scenario
+        s = scenarios["30-Year Mortgage"]
+        if s["balance"] > 0:
+            interest = s["balance"] * s["rate"]
+            s["total_interest"] += interest
+            principal = min(s["balance"], s["pmt"] - interest)
+            s["balance"] -= principal
+            housing_cost = s["pmt"] + HIDDEN_COSTS
+        else:
+            housing_cost = HIDDEN_COSTS
+        investable = month_budget - housing_cost
+        if investable > 0:
+            s["total_invested"] += investable
+        s["invested"] = (s["invested"] + max(0, investable)) * (1 + monthly_invest_return)
+
+        # 2. 15-Year Scenario
+        s = scenarios["15-Year Mortgage"]
+        if s["balance"] > 0:
+            interest = s["balance"] * s["rate"]
+            s["total_interest"] += interest
+            principal = min(s["balance"], s["pmt"] - interest)
+            s["balance"] -= principal
+            housing_cost = s["pmt"] + HIDDEN_COSTS
+        else:
+            housing_cost = HIDDEN_COSTS
+        investable = month_budget - housing_cost
+        if investable > 0:
+            s["total_invested"] += investable
+        s["invested"] = (s["invested"] + max(0, investable)) * (1 + monthly_invest_return)
+
+        # 3. 5.17-Year Payoff
+        s = scenarios["5.17-Year Payoff"]
+        if s["balance"] > 0:
+            interest = s["balance"] * s["rate"]
+            s["total_interest"] += interest
+            principal = min(s["balance"], (month_budget - HIDDEN_COSTS) - interest)
+            s["balance"] -= principal
+            housing_cost = month_budget
+        else:
+            housing_cost = HIDDEN_COSTS
+        investable = month_budget - housing_cost
+        if investable > 0:
+            s["total_invested"] += investable
+        s["invested"] = (s["invested"] + max(0, investable)) * (1 + monthly_invest_return)
+
+        # 4. Rent Only
+        s = scenarios["Rent Only"]
+        if m % 12 == 1 and m > 1:
+            s["rent"] *= (1 + annual_rent_increase)
+        housing_cost = s["rent"] + s["renter_ins"]
+        s["total_rent"] += housing_cost
+        investable = month_budget - housing_cost
+        if investable > 0:
+            s["total_invested"] += investable
+        s["invested"] = (s["invested"] + max(0, investable)) * (1 + monthly_invest_return)
+
+        # Snapshot every year (including year 0 start)
+        if m % 12 == 0:
+            year = m // 12
+            results.append({
+                "Year": 2025 + year,  # Actual calendar year
+                "Home Value": current_home_value,
+                # 30-Year
+                "30-Year Mortgage": (current_home_value - scenarios["30-Year Mortgage"]["balance"]) + scenarios["30-Year Mortgage"]["invested"],
+                "30yr_equity": current_home_value - scenarios["30-Year Mortgage"]["balance"],
+                "30yr_invested": scenarios["30-Year Mortgage"]["invested"],
+                "30yr_capital": scenarios["30-Year Mortgage"]["total_invested"],
+                # 15-Year
+                "15-Year Mortgage": (current_home_value - scenarios["15-Year Mortgage"]["balance"]) + scenarios["15-Year Mortgage"]["invested"],
+                "15yr_equity": current_home_value - scenarios["15-Year Mortgage"]["balance"],
+                "15yr_invested": scenarios["15-Year Mortgage"]["invested"],
+                "15yr_capital": scenarios["15-Year Mortgage"]["total_invested"],
+                # 5.17-Year
+                "5.17-Year Payoff": (current_home_value - scenarios["5.17-Year Payoff"]["balance"]) + scenarios["5.17-Year Payoff"]["invested"],
+                "5yr_equity": current_home_value - scenarios["5.17-Year Payoff"]["balance"],
+                "5yr_invested": scenarios["5.17-Year Payoff"]["invested"],
+                "5yr_capital": scenarios["5.17-Year Payoff"]["total_invested"],
+                # Rent Only
+                "Rent Only": scenarios["Rent Only"]["invested"],
+                "rent_invested": scenarios["Rent Only"]["invested"],
+                "rent_capital": scenarios["Rent Only"]["total_invested"],
+            })
+    
+    # Add starting point (Year 0 / 2025)
+    results.insert(0, {
+        "Year": 2025,
+        "Home Value": HOME_VALUE_START,
+        "30-Year Mortgage": DOWN_PAYMENT,
+        "30yr_equity": DOWN_PAYMENT,
+        "30yr_invested": 0,
+        "30yr_capital": 0,
+        "15-Year Mortgage": DOWN_PAYMENT,
+        "15yr_equity": DOWN_PAYMENT,
+        "15yr_invested": 0,
+        "15yr_capital": 0,
+        "5.17-Year Payoff": DOWN_PAYMENT,
+        "5yr_equity": DOWN_PAYMENT,
+        "5yr_invested": 0,
+        "5yr_capital": 0,
+        "Rent Only": DOWN_PAYMENT + CLOSING_COSTS,
+        "rent_invested": DOWN_PAYMENT + CLOSING_COSTS,
+        "rent_capital": DOWN_PAYMENT + CLOSING_COSTS,
+    })
+
+    return pd.DataFrame(results), scenarios, current_home_value
+
+# Run simulation
+df, scenarios, final_home_value = run_simulation()
+
+# =============================================================================
+# MAIN CONTENT
+# =============================================================================
+st.title("🏠 Mortgage vs Investment Calculator")
+st.markdown("**Your House**: 6169 Arbor Green Dr, Oakville, MO 63129 | **Purchased**: May 2025 | **Price**: $500,000")
+
+# =============================================================================
+# NET WORTH GRAPH
+# =============================================================================
+st.header("📈 Comparison Over 30 Years")
+
+# Controls row
+col_metric, col_scenarios = st.columns([1, 2])
+
+with col_metric:
+    metric_choice = st.radio(
+        "Show metric:",
+        ["Net Worth", "Home Equity", "Investment Value", "Total Cash Invested"],
+        horizontal=True
+    )
+
+with col_scenarios:
+    st.markdown("**Scenarios to compare:**")
+    scenario_cols = st.columns(4)
+    show_30yr = scenario_cols[0].checkbox("30-Year", value=True)
+    show_15yr = scenario_cols[1].checkbox("15-Year", value=True)
+    show_5yr = scenario_cols[2].checkbox("5.17-Year", value=True)
+    show_rent = scenario_cols[3].checkbox("Rent Only", value=True)
+
+st.caption("🖱️ Scroll to zoom • Drag to pan • Double-click to reset")
+
+# Map metric choice to data columns
+metric_columns = {
+    "Net Worth": {
+        "30-Year Mortgage": "30-Year Mortgage",
+        "15-Year Mortgage": "15-Year Mortgage",
+        "5.17-Year Payoff": "5.17-Year Payoff",
+        "Rent Only": "Rent Only",
+    },
+    "Home Equity": {
+        "30-Year Mortgage": "30yr_equity",
+        "15-Year Mortgage": "15yr_equity",
+        "5.17-Year Payoff": "5yr_equity",
+        "Rent Only": None,  # No equity for rent
+    },
+    "Investment Value": {
+        "30-Year Mortgage": "30yr_invested",
+        "15-Year Mortgage": "15yr_invested",
+        "5.17-Year Payoff": "5yr_invested",
+        "Rent Only": "rent_invested",
+    },
+    "Total Cash Invested": {
+        "30-Year Mortgage": "30yr_capital",
+        "15-Year Mortgage": "15yr_capital",
+        "5.17-Year Payoff": "5yr_capital",
+        "Rent Only": "rent_capital",
+    },
+}
+
+fig = go.Figure()
+
+colors = {
+    "30-Year Mortgage": "#FF9F43",   # Orange
+    "15-Year Mortgage": "#7BED9F",   # Light Green
+    "5.17-Year Payoff": "#2E8B57",   # Dark Green
+    "Rent Only": "#EE5A5A"           # Red
+}
+
+scenarios_to_show = []
+if show_30yr:
+    scenarios_to_show.append("30-Year Mortgage")
+if show_15yr:
+    scenarios_to_show.append("15-Year Mortgage")
+if show_5yr:
+    scenarios_to_show.append("5.17-Year Payoff")
+if show_rent:
+    scenarios_to_show.append("Rent Only")
+
+if not scenarios_to_show:
+    st.warning("Please select at least one scenario to display.")
+
+for scenario in scenarios_to_show:
+    col_name = metric_columns[metric_choice][scenario]
+    if col_name is None:
+        # For rent with home equity, show zeros
+        y_data = [0] * len(df)
+    else:
+        y_data = df[col_name]
+    
+    fig.add_trace(go.Scatter(
+        x=df["Year"],
+        y=y_data,
+        mode='lines+markers',
+        name=scenario,
+        line=dict(color=colors[scenario], width=3),
+        marker=dict(size=8),
+        hovertemplate=f"<b>{scenario}</b><br>{metric_choice}: $%{{y:,.0f}}<extra></extra>"
+    ))
+
+# Calculate y-axis max based on selected scenarios and metric
+y_values = []
+for scenario in scenarios_to_show:
+    col_name = metric_columns[metric_choice][scenario]
+    if col_name is not None:
+        y_values.extend(df[col_name].tolist())
+y_max = max(y_values) * 1.05 if y_values else 1000000
+
+fig.update_layout(
+    height=500,
+    margin=dict(l=0, r=0, t=40, b=0),
+    xaxis_title="Year",
+    yaxis_title=f"{metric_choice} ($)",
+    yaxis_tickformat="$,.0f",
+    yaxis=dict(
+        range=[0, y_max],
+        constrain="range",
+        fixedrange=False,
+    ),
+    xaxis=dict(
+        range=[2025, 2055],
+        constrain="range",
+        tickmode='array',
+        tickvals=list(range(2025, 2056, 5)),
+        fixedrange=False,
+    ),
+    legend=dict(
+        orientation="h",
+        yanchor="bottom",
+        y=1.02,
+        xanchor="center",
+        x=0.5
+    ),
+    hovermode="x unified",
+    dragmode="pan",
+)
+
+st.plotly_chart(fig, use_container_width=True, config={
+    'scrollZoom': True,
+    'displayModeBar': True,
+    'displaylogo': False,
+    'modeBarButtonsToRemove': ['lasso2d', 'select2d', 'autoScale2d', 'zoomOut2d'],
+})
+
+# =============================================================================
+# WINNER CALLOUT
+# =============================================================================
+final_row = df.iloc[-1]
+scenario_values = {
+    "30-Year Mortgage": final_row["30-Year Mortgage"],
+    "15-Year Mortgage": final_row["15-Year Mortgage"],
+    "5.17-Year Payoff": final_row["5.17-Year Payoff"],
+    "Rent Only": final_row["Rent Only"]
+}
+winner = max(scenario_values, key=scenario_values.get)
+winner_value = scenario_values[winner]
+
+# Calculate rankings
+sorted_scenarios = sorted(scenario_values.items(), key=lambda x: x[1], reverse=True)
+rankings = {name: rank + 1 for rank, (name, _) in enumerate(sorted_scenarios)}
+rank_labels = {1: "🏆 1st", 2: "🥈 2nd", 3: "🥉 3rd", 4: "4th"}
+
+def render_scenario_card(name, net_worth, capital_invested, rank, behind_amount=0):
+    """Render a scenario card with all metrics"""
+    return_pct = ((net_worth - capital_invested) / capital_invested) * 100
+    
+    if rank == 1:
+        st.markdown(f"""
+        <div style="background: linear-gradient(135deg, #1a472a 0%, #2d5a3d 100%); padding: 20px; border-radius: 12px; border: 2px solid #4ade80;">
+            <div style="color: #4ade80; font-size: 14px; font-weight: 600; margin-bottom: 4px;">🏆 {name}</div>
+            <div style="color: white; font-size: 32px; font-weight: 700; margin-bottom: 12px;">${net_worth:,.0f}</div>
+            <div style="color: #4ade80; font-size: 14px; font-weight: 600; margin-bottom: 8px;">WINNER</div>
+            <div style="color: #9ca3af; font-size: 13px;">Capital: ${capital_invested:,.0f}</div>
+            <div style="color: #4ade80; font-size: 13px; font-weight: 500;">Return: +{return_pct:.1f}%</div>
+        </div>
+        """, unsafe_allow_html=True)
+    else:
+        rank_color = "#c0c0c0" if rank == 2 else "#cd7f32" if rank == 3 else "#9ca3af"
+        st.markdown(f"""
+        <div style="background: #1f2937; padding: 20px; border-radius: 12px; border: 1px solid #374151;">
+            <div style="color: #9ca3af; font-size: 14px; font-weight: 600; margin-bottom: 4px;">{name}</div>
+            <div style="color: white; font-size: 32px; font-weight: 700; margin-bottom: 12px;">${net_worth:,.0f}</div>
+            <div style="color: {rank_color}; font-size: 14px; font-weight: 500; margin-bottom: 8px;">{rank_labels[rank]} → ${behind_amount:,.0f} behind</div>
+            <div style="color: #9ca3af; font-size: 13px;">Capital: ${capital_invested:,.0f}</div>
+            <div style="color: #60a5fa; font-size: 13px; font-weight: 500;">Return: +{return_pct:.1f}%</div>
+        </div>
+        """, unsafe_allow_html=True)
+
+col1, col2, col3, col4 = st.columns(4)
+
+# Get capital invested from scenarios dict
+capital_30yr = scenarios["30-Year Mortgage"]["total_invested"] + DOWN_PAYMENT + CLOSING_COSTS + (HIDDEN_COSTS * MONTHS)
+capital_15yr = scenarios["15-Year Mortgage"]["total_invested"] + DOWN_PAYMENT + CLOSING_COSTS + (HIDDEN_COSTS * MONTHS)
+capital_5yr = scenarios["5.17-Year Payoff"]["total_invested"] + DOWN_PAYMENT + CLOSING_COSTS + (HIDDEN_COSTS * MONTHS)
+capital_rent = scenarios["Rent Only"]["total_invested"]
+
+with col1:
+    render_scenario_card(
+        "30-Year Mortgage",
+        scenario_values["30-Year Mortgage"],
+        capital_30yr,
+        rankings["30-Year Mortgage"],
+        winner_value - scenario_values["30-Year Mortgage"]
+    )
+with col2:
+    render_scenario_card(
+        "15-Year Mortgage",
+        scenario_values["15-Year Mortgage"],
+        capital_15yr,
+        rankings["15-Year Mortgage"],
+        winner_value - scenario_values["15-Year Mortgage"]
+    )
+with col3:
+    render_scenario_card(
+        "5.17-Year Payoff",
+        scenario_values["5.17-Year Payoff"],
+        capital_5yr,
+        rankings["5.17-Year Payoff"],
+        winner_value - scenario_values["5.17-Year Payoff"]
+    )
+with col4:
+    render_scenario_card(
+        "Rent Only",
+        scenario_values["Rent Only"],
+        capital_rent,
+        rankings["Rent Only"],
+        winner_value - scenario_values["Rent Only"]
+    )
+
+# =============================================================================
+# CAPITAL INVESTED VS VALUE
+# =============================================================================
+st.header("💰 Capital Invested vs Final Value")
+
+capital_data = []
+for name, s in scenarios.items():
+    if name == "Rent Only":
+        capital_data.append({
+            "Scenario": name,
+            "Total Capital Invested": s["total_invested"],
+            "Final Investment Value": s["invested"],
+            "Investment Gain": s["invested"] - s["total_invested"],
+            "Home Equity": 0,
+            "Total Interest Paid": 0,
+            "Total Rent Paid": s["total_rent"]
+        })
+    else:
+        capital_data.append({
+            "Scenario": name,
+            "Total Capital Invested": s["total_invested"],
+            "Final Investment Value": s["invested"],
+            "Investment Gain": s["invested"] - s["total_invested"],
+            "Home Equity": final_home_value,
+            "Total Interest Paid": s["total_interest"],
+            "Total Rent Paid": 0
+        })
+
+capital_df = pd.DataFrame(capital_data)
+
+# Bar chart comparing capital invested vs final value
+fig2 = go.Figure()
+
+fig2.add_trace(go.Bar(
+    name='Capital Invested',
+    x=capital_df['Scenario'],
+    y=capital_df['Total Capital Invested'],
+    marker_color='#95a5a6',
+    hovertemplate="<b>%{x}</b><br>Capital Invested: $%{y:,.0f}<extra></extra>"
+))
+
+fig2.add_trace(go.Bar(
+    name='Final Investment Value',
+    x=capital_df['Scenario'],
+    y=capital_df['Final Investment Value'],
+    marker_color='#2ecc71',
+    hovertemplate="<b>%{x}</b><br>Final Value: $%{y:,.0f}<extra></extra>"
+))
+
+fig2.update_layout(
+    barmode='group',
+    height=400,
+    margin=dict(l=0, r=0, t=40, b=0),
+    yaxis_tickformat="$,.0f",
+    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="center", x=0.5)
+)
+
+st.plotly_chart(fig2, use_container_width=True, config={
+    'displayModeBar': False,
+    'displaylogo': False,
+})
+
+# Detailed breakdown table
+st.subheader("📋 Detailed Breakdown")
+
+display_df = capital_df.copy()
+for col in display_df.columns:
+    if col != "Scenario":
+        display_df[col] = display_df[col].apply(lambda x: f"${x:,.0f}")
+
+st.dataframe(display_df, use_container_width=True, hide_index=True)
+
+# =============================================================================
+# YEARLY INVESTMENT BREAKDOWN
+# =============================================================================
+st.header("📅 Annual Investment by Scenario")
+
+# Calculate yearly investments
+yearly_invest = {
+    "30-Year Mortgage": [],
+    "15-Year Mortgage": [],
+    "5.17-Year Payoff": [],
+    "Rent Only": []
+}
+yearly_labels = []
+
+for year in range(1, 31):
+    yearly_labels.append(2025 + year)  # Actual calendar years (2026-2055)
+    for scenario in yearly_invest.keys():
+        if scenario == "Rent Only":
+            # Rent increases each year
+            rent = initial_rent * ((1 + annual_rent_increase) ** (year - 1))
+            monthly_housing = rent + 25  # renter's insurance
+        elif scenario == "30-Year Mortgage":
+            monthly_housing = PMT_30YR + HIDDEN_COSTS
+        elif scenario == "15-Year Mortgage":
+            if year <= 15:
+                monthly_housing = PMT_15YR + HIDDEN_COSTS
+            else:
+                monthly_housing = HIDDEN_COSTS
+        else:  # 5.17-Year Payoff
+            if year <= 5:
+                # During payoff, all money goes to house
+                yearly_invest[scenario].append(0)
+                continue
+            elif year == 6:
+                # Partial year (months 63-72)
+                monthly_housing = HIDDEN_COSTS
+            else:
+                monthly_housing = HIDDEN_COSTS
+        
+        if year <= 5:
+            budget = POOL_YRS_1_5
+        else:
+            budget = POOL_YRS_6_30
+        
+        annual_investable = max(0, (budget - monthly_housing) * 12)
+        yearly_invest[scenario].append(annual_investable)
+
+# Create yearly investment chart
+fig3 = go.Figure()
+
+for scenario, values in yearly_invest.items():
+    # Pad to 30 values if needed
+    while len(values) < 30:
+        if scenario == "5.17-Year Payoff":
+            values.append((POOL_YRS_6_30 - HIDDEN_COSTS) * 12)
+        else:
+            values.append(values[-1] if values else 0)
+    
+    fig3.add_trace(go.Scatter(
+        x=yearly_labels,
+        y=values,
+        mode='lines+markers',
+        name=scenario,
+        line=dict(color=colors[scenario], width=2),
+        marker=dict(size=5),
+        hovertemplate=f"<b>{scenario}</b><br>%{{x}}<br>Annual Investment: $%{{y:,.0f}}<extra></extra>"
+    ))
+
+st.caption("🖱️ Scroll to zoom • Drag to pan • Double-click to reset")
+
+# Calculate y-axis max for annual investment
+y_max_invest = max(max(v) for v in yearly_invest.values()) * 1.05
+
+fig3.update_layout(
+    height=400,
+    margin=dict(l=0, r=0, t=40, b=0),
+    xaxis_title="Year",
+    yaxis_title="Annual Investment ($)",
+    yaxis_tickformat="$,.0f",
+    yaxis=dict(
+        range=[0, y_max_invest],
+        constrain="range",
+        fixedrange=False,
+    ),
+    xaxis=dict(
+        range=[2026, 2055],
+        constrain="range",
+        tickmode='array',
+        tickvals=list(range(2026, 2056, 5)),
+        fixedrange=False,
+    ),
+    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="center", x=0.5),
+    hovermode="x unified",
+    dragmode="pan",
+)
+
+st.plotly_chart(fig3, use_container_width=True, config={
+    'scrollZoom': True,
+    'displayModeBar': True,
+    'displaylogo': False,
+    'modeBarButtonsToRemove': ['lasso2d', 'select2d', 'autoScale2d', 'zoomOut2d'],
+})
+
+# =============================================================================
+# KEY INSIGHTS (Dynamic based on winner)
+# =============================================================================
+st.header("🔑 Key Insights")
+
+# Calculate key metrics for insights
+annual_invest_30yr = (POOL_YRS_1_5 - PMT_30YR - HIDDEN_COSTS) * 12
+annual_invest_after_payoff = (POOL_YRS_6_30 - HIDDEN_COSTS) * 12
+
+if winner == "30-Year Mortgage":
+    st.success(f"### 🏆 Why 30-Year Mortgage Wins at {market_return}% Market Return")
+    col1, col2 = st.columns(2)
+    with col1:
+        st.markdown(f"""
+        **The Power of Early Investment:**
+        - In Years 1-5, the 30-year person invests **${annual_invest_30yr:,.0f}/year**
+        - This money compounds at **{market_return}%** for the full 30 years
+        - Time in market > Timing the market
+        
+        **The Math:**
+        - Lower monthly payment = More to invest early
+        - Early dollars have more time to grow
+        - At {market_return}% return, market gains beat interest savings
+        """)
+    with col2:
+        st.markdown(f"""
+        **To make 5.17-Year Payoff win:**
+        - Lower the market return slider below **~{RATE_15YR*100:.1f}%**
+        - When market return ≈ mortgage rate, paying off fast wins
+        - The "guaranteed" return of avoiding interest becomes competitive
+        """)
+
+elif winner == "15-Year Mortgage":
+    st.success(f"### 🏆 Why 15-Year Mortgage Wins")
+    st.markdown(f"""
+    **The Balance:**
+    - Lower interest rate (6.5% vs 7%) saves money on interest
+    - After 15 years, invests **${annual_invest_after_payoff:,.0f}/year** for remaining 15 years
+    - At current {market_return}% return, this balances well against 30-year
+    """)
+
+elif winner == "5.17-Year Payoff":
+    st.success(f"### 🏆 Why 5.17-Year Payoff Wins at {market_return}% Market Return")
+    col1, col2 = st.columns(2)
+    with col1:
+        st.markdown(f"""
+        **The Guaranteed Return:**
+        - Paying off mortgage = guaranteed {RATE_15YR*100:.1f}% return (interest avoided)
+        - At {market_return}% market return, this is competitive
+        - After 5 years, invests **${annual_invest_after_payoff:,.0f}/year** for 25 years
+        """)
+    with col2:
+        st.markdown(f"""
+        **Additional Benefits:**
+        - Zero debt = Zero risk from market downturns
+        - Full ownership in 5 years provides financial security
+        - 25 years of aggressive investing with no mortgage payment
+        """)
+
+elif winner == "Rent Only":
+    st.warning(f"### 🏆 Why Rent Only Wins")
+    st.markdown(f"""
+    **Rare Scenario - Check Your Assumptions:**
+    - This usually only wins with very high market returns AND low rent
+    - Current rent: **${initial_rent:,}/month** growing at **{rent_increase}%/year**
+    - Down payment (${DOWN_PAYMENT + CLOSING_COSTS:,}) invested immediately compounds for 30 years
+    
+    **Reality Check:** Rent typically increases faster than assumed, making this scenario less likely in practice.
+    """)
+
+# =============================================================================
+# FIXED PARAMETERS REFERENCE
+# =============================================================================
+with st.expander("📌 Fixed Parameters (Your Actual Numbers)"):
+    st.markdown(f"""
+    | Parameter | Value |
+    |-----------|-------|
+    | Home Purchase Price | $500,000 |
+    | Down Payment (15%) | $75,000 |
+    | Closing Costs | $7,000 |
+    | Loan Amount | $424,500 |
+    | 30-Year Rate | 7.0% |
+    | 15-Year Rate | 6.5% |
+    | 30-Year Monthly Payment | $2,824.21 |
+    | 15-Year Monthly Payment | $3,697.85 |
+    | Property Tax | $500/month |
+    | Insurance | $200/month |
+    | Repairs/Maintenance | $200/month |
+    | HOA | $29.17/month |
+    | Extra Payment (Months 1-62) | $4,436.10/month avg |
+    | Budget (Years 1-5) | ${POOL_YRS_1_5:,.2f}/month |
+    | Budget (Years 6-30) | ${POOL_YRS_6_30:,.2f}/month |
+    """)
