@@ -234,11 +234,19 @@ st.header("📈 Comparison Over 30 Years")
 col_metric, col_scenarios = st.columns([1, 2])
 
 with col_metric:
-    metric_choice = st.radio(
-        "Show metric:",
-        ["Net Worth", "Home Equity", "Stocks Value", "Total Cash Invested"],
-        horizontal=True
-    )
+    metric_cols = st.columns([3, 1])
+    with metric_cols[0]:
+        metric_choice = st.radio(
+            "Show metric:",
+            ["Net Worth", "Home Equity", "Stocks Value", "Total Cash Invested"],
+            horizontal=True
+        )
+    with metric_cols[1]:
+        view_mode = st.radio(
+            "View:",
+            ["Total", "Yearly"],
+            horizontal=True
+        )
 
 with col_scenarios:
     st.markdown("**Scenarios to compare:**")
@@ -306,7 +314,17 @@ for scenario in scenarios_to_show:
         # For rent with home equity, show zeros
         y_data = [0] * len(df)
     else:
-        y_data = df[col_name]
+        y_data = df[col_name].tolist()
+    
+    # If Yearly view, calculate year-over-year change
+    if view_mode == "Yearly":
+        yearly_data = [y_data[0]]  # First year shows full value
+        for i in range(1, len(y_data)):
+            yearly_data.append(y_data[i] - y_data[i-1])
+        y_data = yearly_data
+        label_suffix = " (Yearly)"
+    else:
+        label_suffix = ""
     
     fig.add_trace(go.Scatter(
         x=df["Year"],
@@ -315,7 +333,7 @@ for scenario in scenarios_to_show:
         name=scenario,
         line=dict(color=colors[scenario], width=3),
         marker=dict(size=8),
-        hovertemplate=f"<b>{scenario}</b><br>{metric_choice}: $%{{y:,.0f}}<extra></extra>"
+        hovertemplate=f"<b>{scenario}</b><br>{metric_choice}{label_suffix}: $%{{y:,.0f}}<extra></extra>"
     ))
 
 # Calculate y-axis max based on selected scenarios and metric
@@ -323,17 +341,28 @@ y_values = []
 for scenario in scenarios_to_show:
     col_name = metric_columns[metric_choice][scenario]
     if col_name is not None:
-        y_values.extend(df[col_name].tolist())
+        vals = df[col_name].tolist()
+        if view_mode == "Yearly":
+            # Calculate yearly changes
+            yearly_vals = [vals[0]]
+            for i in range(1, len(vals)):
+                yearly_vals.append(vals[i] - vals[i-1])
+            y_values.extend(yearly_vals)
+        else:
+            y_values.extend(vals)
 y_max = max(y_values) * 1.05 if y_values else 1000000
+y_min = min(0, min(y_values) * 1.05) if y_values else 0  # Allow negative for yearly view
+
+y_axis_title = f"{metric_choice} {'Added' if view_mode == 'Yearly' else ''} ($)"
 
 fig.update_layout(
     height=500,
     margin=dict(l=0, r=0, t=40, b=0),
     xaxis_title="Year",
-    yaxis_title=f"{metric_choice} ($)",
+    yaxis_title=y_axis_title,
     yaxis_tickformat="$,.0f",
     yaxis=dict(
-        range=[0, y_max],
+        range=[y_min, y_max],
         constrain="range",
         fixedrange=False,
     ),
