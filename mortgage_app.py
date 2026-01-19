@@ -231,22 +231,15 @@ st.markdown("**Your House**: 6169 Arbor Green Dr, Oakville, MO 63129 | **Purchas
 st.header("📈 Comparison Over 30 Years")
 
 # Controls row
-col_metric, col_scenarios = st.columns([1, 2])
-
-with col_metric:
-    metric_choice = st.radio(
-        "Show metric:",
-        ["Net Worth", "Home Equity", "Investment Value", "Total Cash Invested"],
-        horizontal=True
-    )
+col_scenarios, col_metrics = st.columns([2, 2])
 
 with col_scenarios:
-    st.markdown("**Select up to 2 scenarios** (shaded difference shown):")
+    st.markdown("**Scenarios to show:**")
     scenario_cols = st.columns(4)
     show_30yr = scenario_cols[0].checkbox("30-Year", value=True, key="cb_30")
-    show_15yr = scenario_cols[1].checkbox("15-Year", value=False, key="cb_15")
+    show_15yr = scenario_cols[1].checkbox("15-Year", value=True, key="cb_15")
     show_5yr = scenario_cols[2].checkbox("5.17-Year", value=True, key="cb_5")
-    show_rent = scenario_cols[3].checkbox("Rent Only", value=False, key="cb_rent")
+    show_rent = scenario_cols[3].checkbox("Rent Only", value=True, key="cb_rent")
     
     selected_scenarios = []
     if show_30yr:
@@ -257,11 +250,30 @@ with col_scenarios:
         selected_scenarios.append("5.17-Year Payoff")
     if show_rent:
         selected_scenarios.append("Rent Only")
+
+with col_metrics:
+    st.markdown("**Select 1-2 metrics** (2 shows shaded difference):")
+    metric_cols = st.columns(4)
+    show_networth = metric_cols[0].checkbox("Net Worth", value=True, key="m_nw")
+    show_equity = metric_cols[1].checkbox("Home Equity", value=False, key="m_eq")
+    show_invest = metric_cols[2].checkbox("Investment", value=False, key="m_inv")
+    show_capital = metric_cols[3].checkbox("Cash In", value=False, key="m_cap")
     
-    # Limit to 2
-    if len(selected_scenarios) > 2:
-        st.warning("⚠️ Please select only 2 scenarios for comparison.")
-        selected_scenarios = selected_scenarios[:2]
+    selected_metrics = []
+    if show_networth:
+        selected_metrics.append("Net Worth")
+    if show_equity:
+        selected_metrics.append("Home Equity")
+    if show_invest:
+        selected_metrics.append("Investment Value")
+    if show_capital:
+        selected_metrics.append("Total Cash Invested")
+    
+    if len(selected_metrics) > 2:
+        st.warning("⚠️ Please select only up to 2 metrics.")
+        selected_metrics = selected_metrics[:2]
+    elif len(selected_metrics) == 0:
+        selected_metrics = ["Net Worth"]
 
 st.caption("🖱️ Scroll to zoom • Drag to pan • Double-click to reset")
 
@@ -302,91 +314,95 @@ colors = {
     "Rent Only": "#EE5A5A"           # Red
 }
 
-scenarios_to_show = selected_scenarios
-
-if not scenarios_to_show:
+if not selected_scenarios:
     st.warning("Please select at least one scenario to display.")
 
-# If exactly 2 scenarios selected, add shaded area between them
-if len(scenarios_to_show) == 2:
-    scenario1, scenario2 = scenarios_to_show
-    col1 = metric_columns[metric_choice][scenario1]
-    col2 = metric_columns[metric_choice][scenario2]
+if not selected_metrics:
+    st.warning("Please select at least one metric to display.")
+
+# For each scenario, plot selected metrics with shading if 2 metrics
+for scenario in selected_scenarios:
+    base_color = colors[scenario]
     
-    y1 = df[col1].tolist() if col1 else [0] * len(df)
-    y2 = df[col2].tolist() if col2 else [0] * len(df)
+    if len(selected_metrics) == 2:
+        # Get data for both metrics
+        metric1, metric2 = selected_metrics
+        col1 = metric_columns[metric1][scenario]
+        col2 = metric_columns[metric2][scenario]
+        
+        y1 = df[col1].tolist() if col1 else [0] * len(df)
+        y2 = df[col2].tolist() if col2 else [0] * len(df)
+        
+        # Determine upper/lower
+        if y1[-1] >= y2[-1]:
+            upper_metric, lower_metric = metric1, metric2
+            upper_y, lower_y = y1, y2
+        else:
+            upper_metric, lower_metric = metric2, metric1
+            upper_y, lower_y = y2, y1
+        
+        # Upper line (solid)
+        fig.add_trace(go.Scatter(
+            x=df["Year"],
+            y=upper_y,
+            mode='lines+markers',
+            name=f"{scenario} - {upper_metric}",
+            line=dict(color=base_color, width=3),
+            marker=dict(size=5),
+            hovertemplate=f"<b>{scenario}</b><br>{upper_metric}: $%{{y:,.0f}}<extra></extra>"
+        ))
+        
+        # Lower line (dashed) with fill to upper
+        # Convert hex to rgba for fill
+        hex_color = base_color.lstrip('#')
+        r, g, b = tuple(int(hex_color[i:i+2], 16) for i in (0, 2, 4))
+        fill_color = f'rgba({r},{g},{b},0.2)'
+        
+        fig.add_trace(go.Scatter(
+            x=df["Year"],
+            y=lower_y,
+            mode='lines+markers',
+            name=f"{scenario} - {lower_metric}",
+            line=dict(color=base_color, width=2, dash='dash'),
+            marker=dict(size=4),
+            fill='tonexty',
+            fillcolor=fill_color,
+            hovertemplate=f"<b>{scenario}</b><br>{lower_metric}: $%{{y:,.0f}}<extra></extra>"
+        ))
     
-    # Determine which is higher/lower for fill coloring
-    if y1[-1] > y2[-1]:
-        upper_scenario, lower_scenario = scenario1, scenario2
-        upper_y, lower_y = y1, y2
     else:
-        upper_scenario, lower_scenario = scenario2, scenario1
-        upper_y, lower_y = y2, y1
-    
-    # Add shaded area (fill between)
-    fig.add_trace(go.Scatter(
-        x=df["Year"],
-        y=upper_y,
-        mode='lines+markers',
-        name=upper_scenario,
-        line=dict(color=colors[upper_scenario], width=3),
-        marker=dict(size=6),
-        hovertemplate=f"<b>{upper_scenario}</b><br>{metric_choice}: $%{{y:,.0f}}<extra></extra>"
-    ))
-    
-    fig.add_trace(go.Scatter(
-        x=df["Year"],
-        y=lower_y,
-        mode='lines+markers',
-        name=lower_scenario,
-        line=dict(color=colors[lower_scenario], width=3),
-        marker=dict(size=6),
-        fill='tonexty',
-        fillcolor='rgba(100, 100, 100, 0.15)',
-        hovertemplate=f"<b>{lower_scenario}</b><br>{metric_choice}: $%{{y:,.0f}}<extra></extra>"
-    ))
-    
-    # Add difference annotation at the end
-    diff = abs(upper_y[-1] - lower_y[-1])
-    fig.add_annotation(
-        x=2055, y=(upper_y[-1] + lower_y[-1]) / 2,
-        text=f"Δ ${diff:,.0f}",
-        showarrow=False,
-        font=dict(size=11, color="white"),
-        bgcolor="rgba(0,0,0,0.6)",
-        borderpad=4,
-    )
+        # Single metric - just plot line
+        metric = selected_metrics[0]
+        col_name = metric_columns[metric][scenario]
+        y_data = df[col_name].tolist() if col_name else [0] * len(df)
+        
+        fig.add_trace(go.Scatter(
+            x=df["Year"],
+            y=y_data,
+            mode='lines+markers',
+            name=scenario,
+            line=dict(color=base_color, width=3),
+            marker=dict(size=6),
+            hovertemplate=f"<b>{scenario}</b><br>{metric}: $%{{y:,.0f}}<extra></extra>"
+        ))
 
-elif len(scenarios_to_show) == 1:
-    # Single scenario
-    scenario = scenarios_to_show[0]
-    col_name = metric_columns[metric_choice][scenario]
-    y_data = df[col_name] if col_name else [0] * len(df)
-    
-    fig.add_trace(go.Scatter(
-        x=df["Year"],
-        y=y_data,
-        mode='lines+markers',
-        name=scenario,
-        line=dict(color=colors[scenario], width=3),
-        marker=dict(size=8),
-        hovertemplate=f"<b>{scenario}</b><br>{metric_choice}: $%{{y:,.0f}}<extra></extra>"
-    ))
-
-# Calculate y-axis max based on selected scenarios and metric
+# Calculate y-axis max based on selected scenarios and metrics
 y_values = []
 for scenario in selected_scenarios:
-    col_name = metric_columns[metric_choice][scenario]
-    if col_name is not None:
-        y_values.extend(df[col_name].tolist())
+    for metric in selected_metrics:
+        col_name = metric_columns[metric][scenario]
+        if col_name is not None:
+            y_values.extend(df[col_name].tolist())
 y_max = max(y_values) * 1.05 if y_values else 1000000
+
+# Y-axis title based on selected metrics
+y_title = " & ".join(selected_metrics) if selected_metrics else "Value"
 
 fig.update_layout(
     height=500,
     margin=dict(l=0, r=0, t=40, b=0),
     xaxis_title="Year",
-    yaxis_title=f"{metric_choice} ($)",
+    yaxis_title=f"{y_title} ($)",
     yaxis_tickformat="$,.0f",
     yaxis=dict(
         range=[0, y_max],
