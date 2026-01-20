@@ -76,58 +76,61 @@ def render_scenario_card(
             details_html += f'<div style="color: {color}; font-size: 12px;">{label}: {value}</div>'
     
     # Define rank-based styling
-    # 1st: Gold, 2nd: Silver, 3rd: Bronze, 4th: Red (loser)
+    # 1st: Gold, 2nd: Silver, 3rd: Bronze (copper/brown), 4th: Red (loser)
+    # All use white/light text for maximum readability
     rank_styles = {
         1: {
-            "bg": "linear-gradient(135deg, #92702b 0%, #c9a227 50%, #92702b 100%)",
+            "bg": "linear-gradient(135deg, #7a5c1e 0%, #d4a333 50%, #7a5c1e 100%)",
             "border": "#ffd700",
-            "title_color": "#1a1a1a",
-            "label_color": "#3d3d3d",
-            "value_color": "#1a1a1a",
+            "title_color": "#ffffff",
+            "label_color": "#f0e6d2",
+            "value_color": "#ffffff",
             "rank_text": "🏆 WINNER",
-            "rank_color": "#1a1a1a",
-            "detail_color": "#2d2d2d",
+            "rank_color": "#fff9e6",
+            "detail_color": "#f0e6d2",
             "medal": "🏆"
         },
         2: {
-            "bg": "linear-gradient(135deg, #5a5a5a 0%, #a8a8a8 50%, #5a5a5a 100%)",
+            "bg": "linear-gradient(135deg, #4a4a4a 0%, #8a8a8a 50%, #4a4a4a 100%)",
             "border": "#c0c0c0",
-            "title_color": "#1a1a1a",
-            "label_color": "#3d3d3d",
-            "value_color": "#1a1a1a",
+            "title_color": "#ffffff",
+            "label_color": "#e0e0e0",
+            "value_color": "#ffffff",
             "rank_text": f"🥈 2nd → {behind_display} behind",
-            "rank_color": "#2d2d2d",
-            "detail_color": "#2d2d2d",
+            "rank_color": "#e8e8e8",
+            "detail_color": "#d0d0d0",
             "medal": "🥈"
         },
         3: {
-            "bg": "linear-gradient(135deg, #6b4423 0%, #cd7f32 50%, #6b4423 100%)",
-            "border": "#cd7f32",
-            "title_color": "#1a1a1a",
-            "label_color": "#3d3d3d",
-            "value_color": "#1a1a1a",
+            # Bronze: More reddish-brown/copper, distinct from gold
+            "bg": "linear-gradient(135deg, #4a2c17 0%, #8b4513 50%, #4a2c17 100%)",
+            "border": "#b87333",
+            "title_color": "#ffffff",
+            "label_color": "#f5deb3",
+            "value_color": "#ffffff",
             "rank_text": f"🥉 3rd → {behind_display} behind",
-            "rank_color": "#2d2d2d",
-            "detail_color": "#2d2d2d",
+            "rank_color": "#ffe4c4",
+            "detail_color": "#deb887",
             "medal": "🥉"
         },
         4: {
             "bg": "linear-gradient(135deg, #4a1a1a 0%, #8b2525 50%, #4a1a1a 100%)",
             "border": "#dc2626",
-            "title_color": "#fecaca",
-            "label_color": "#f87171",
+            "title_color": "#ffffff",
+            "label_color": "#fecaca",
             "value_color": "#ffffff",
             "rank_text": f"4th → {behind_display} behind",
             "rank_color": "#fca5a5",
-            "detail_color": "#fca5a5",
+            "detail_color": "#f87171",
             "medal": ""
         }
     }
     
     style = rank_styles[rank]
     
+    # min-height ensures all cards are same size
     st.markdown(f"""
-    <div style="background: {style['bg']}; padding: 15px; border-radius: 12px; border: 2px solid {style['border']};">
+    <div style="background: {style['bg']}; padding: 15px; border-radius: 12px; border: 2px solid {style['border']}; min-height: 180px;">
         <div style="color: {style['title_color']}; font-size: 12px; font-weight: 600; margin-bottom: 2px;">{style['medal']} {name}</div>
         <div style="color: {style['label_color']}; font-size: 10px; margin-bottom: 4px;">{metric_label}</div>
         <div style="color: {style['value_color']}; font-size: 28px; font-weight: 700; margin-bottom: 8px;">{main_display}</div>
