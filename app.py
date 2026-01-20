@@ -224,7 +224,20 @@ def main():
     # --------------------------------------------------------------------------
     # SECTION 5: Key Insights
     # --------------------------------------------------------------------------
-    render_key_insights(df, inputs.market_return, inputs.monthly_budget_base)
+    render_key_insights(
+        df=df,
+        scenarios=scenarios,
+        market_return=inputs.market_return,
+        market_mode=inputs.market_mode,
+        monthly_budget_base=inputs.monthly_budget_base,
+        annual_budget_increase=inputs.annual_budget_increase,
+        post_payoff_monthly_budget=inputs.post_payoff_monthly_budget_base,
+        post_payoff_budget_increase=inputs.annual_post_payoff_budget_increase,
+        initial_rent=inputs.initial_rent,
+        annual_rent_increase=inputs.annual_rent_increase,
+        home_appreciation=inputs.annual_home_appreciation,
+        view_end_year=inputs.view_end_year
+    )
     
     # --------------------------------------------------------------------------
     # SECTION 6: Historical Mapping Reference (if applicable)

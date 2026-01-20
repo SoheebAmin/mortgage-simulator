@@ -418,20 +418,25 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_start_year: int 
         render_mc_text("Rent Only")
 
 
-def render_key_insights(df: pd.DataFrame, market_return: float, monthly_budget_base: float):
+def render_key_insights(
+    df: pd.DataFrame,
+    scenarios: dict,
+    market_return: float,
+    market_mode: str,
+    monthly_budget_base: float,
+    annual_budget_increase: float,
+    post_payoff_monthly_budget: float,
+    post_payoff_budget_increase: float,
+    initial_rent: float,
+    annual_rent_increase: float,
+    home_appreciation: float,
+    view_end_year: int
+):
     """
-    Render dynamic Key Insights section based on which scenario is winning.
-    
-    Args:
-        df: Simulation results DataFrame
-        market_return: Current market return percentage from slider
-        monthly_budget_base: Current monthly budget from slider
-    
-    MODIFICATION GUIDE:
-    - To add insights for new scenarios: Add new elif branch
-    - To change insight text: Modify the st.markdown() content below
+    Render dynamic Key Insights section based on which scenario is winning and WHY.
+    Analyzes all input variables to explain the outcome.
     """
-    from config import PMT_30YR, HIDDEN_COSTS
+    from config import PMT_30YR, PMT_15YR, HIDDEN_COSTS, RATE_15YR, RATE_30YR, HOME_VALUE_START
     
     final_row = df.iloc[-1]
     scenario_values = {
@@ -440,72 +445,256 @@ def render_key_insights(df: pd.DataFrame, market_return: float, monthly_budget_b
         "5-Year Payoff": final_row["5-Year Payoff"],
         "Rent Only": final_row["Rent Only"]
     }
-    winner = max(scenario_values, key=scenario_values.get)
     
-    st.header("🔑 Key Insights")
+    # Sort scenarios by net worth
+    sorted_scenarios = sorted(scenario_values.items(), key=lambda x: x[1], reverse=True)
+    winner = sorted_scenarios[0][0]
+    winner_value = sorted_scenarios[0][1]
+    second_place = sorted_scenarios[1][0]
+    second_value = sorted_scenarios[1][1]
+    margin = winner_value - second_value
+    margin_pct = (margin / second_value) * 100 if second_value > 0 else 0
     
-    annual_invest_30yr = (monthly_budget_base - PMT_30YR - HIDDEN_COSTS) * 12
-    annual_invest_after_payoff = (monthly_budget_base - HIDDEN_COSTS) * 12
+    # Calculate key metrics
+    annual_budget = monthly_budget_base * 12
+    post_payoff_annual = post_payoff_monthly_budget * 12
+    annual_invest_30yr = max(0, (monthly_budget_base - PMT_30YR - HIDDEN_COSTS) * 12)
+    annual_invest_15yr = max(0, (monthly_budget_base - PMT_15YR - HIDDEN_COSTS) * 12)
+    annual_invest_post_payoff = max(0, (post_payoff_monthly_budget - HIDDEN_COSTS) * 12)
+    annual_home_costs = HIDDEN_COSTS * 12
     
-    if winner == "30-Year Mortgage":
-        st.success(f"### 🏆 Why 30-Year Mortgage Wins at {market_return}% Market Return")
-        col1, col2 = st.columns(2)
-        with col1:
-            st.markdown(f"""
-            **The Power of Early Investment:**
-            - In Years 1-5, the 30-year person invests **${annual_invest_30yr:,.0f}/year**
-            - This money compounds at **{market_return}%** for the full 30 years
-            - Time in market > Timing the market
-            
-            **The Math:**
-            - Lower monthly payment = More to invest early
-            - Early dollars have more time to grow
-            - At {market_return}% return, market gains beat interest savings
-            """)
-        with col2:
-            st.markdown(f"""
-            **To make 5-Year Payoff win:**
-            - Lower the market return slider below **~{RATE_15YR*100:.1f}%**
-            - When market return ≈ mortgage rate, paying off fast wins
-            - The "guaranteed" return of avoiding interest becomes competitive
-            """)
+    # Determine key factors
+    high_market = market_return >= 9
+    medium_market = 7 <= market_return < 9
+    low_market = market_return < 7
     
-    elif winner == "15-Year Mortgage":
-        st.success(f"### 🏆 Why 15-Year Mortgage Wins")
-        st.markdown(f"""
-        **The Balance:**
-        - Lower interest rate (6.5% vs 7%) saves money on interest
-        - After 15 years, invests **${annual_invest_after_payoff:,.0f}/year** for remaining 15 years
-        - At current {market_return}% return, this balances well against 30-year
-        """)
+    high_post_payoff = post_payoff_annual > annual_budget * 0.8
+    low_post_payoff = post_payoff_annual < annual_budget * 0.5
     
-    elif winner == "5-Year Payoff":
-        st.success(f"### 🏆 Why 5-Year Payoff Wins at {market_return}% Market Return")
-        col1, col2 = st.columns(2)
-        with col1:
-            st.markdown(f"""
-            **The Guaranteed Return:**
-            - Paying off mortgage = guaranteed {RATE_15YR*100:.1f}% return (interest avoided)
-            - At {market_return}% market return, this is competitive
-            - After 5 years, invests **${annual_invest_after_payoff:,.0f}/year** for 25 years
-            """)
-        with col2:
-            st.markdown(f"""
-            **Additional Benefits:**
-            - Zero debt = Zero risk from market downturns
-            - Full ownership in 5 years provides financial security
-            - 25 years of aggressive investing with no mortgage payment
-            """)
+    budget_growing = annual_budget_increase > 0.01
+    post_payoff_growing = post_payoff_budget_increase > 0.01
     
-    elif winner == "Rent Only":
-        st.warning(f"### 🏆 Why Rent Only Wins")
-        st.markdown(f"""
-        **Rare Scenario - Check Your Assumptions:**
-        - This usually only wins with very high market returns AND low rent
-        - Down payment (${DOWN_PAYMENT + CLOSING_COSTS:,}) invested immediately compounds for 30 years
+    high_rent_growth = annual_rent_increase >= 0.04
+    low_rent = initial_rent < 2800
+    high_rent = initial_rent > 3500
+    
+    high_appreciation = home_appreciation >= 0.04
+    low_appreciation = home_appreciation < 0.03
+    
+    # Market mode description
+    if market_mode == "Flat Assumption":
+        market_desc = f"a flat {market_return}% annual return"
+    elif market_mode == "Historical Mapping":
+        market_desc = f"historical S&P 500 returns (1995-2024) scaled to average {market_return}%"
+    else:  # Historical Random
+        market_desc = f"randomized historical returns averaging {market_return}%"
+    
+    st.markdown("## 🔑 Key Insights")
+    
+    # Winner announcement with margin
+    if margin_pct > 20:
+        margin_text = f"by a **significant margin** (${margin:,.0f} / {margin_pct:.1f}% ahead)"
+    elif margin_pct > 5:
+        margin_text = f"by a **moderate margin** (${margin:,.0f} / {margin_pct:.1f}% ahead)"
+    else:
+        margin_text = f"by a **slim margin** (${margin:,.0f} / {margin_pct:.1f}% ahead) - very close race!"
+    
+    # =========================================================================
+    # 5-YEAR PAYOFF WINS
+    # =========================================================================
+    if winner == "5-Year Payoff":
+        st.success(f"### 🏆 5-Year Payoff Wins {margin_text}")
         
-        **Reality Check:** Rent typically increases faster than assumed, making this scenario less likely in practice.
-        """)
+        col1, col2 = st.columns(2)
+        with col1:
+            st.markdown("**Why This Scenario Wins:**")
+            reasons = []
+            
+            if low_market:
+                reasons.append(f"• **Low market return ({market_return}%)** - close to mortgage rate ({RATE_15YR*100:.1f}%), so avoiding interest is valuable")
+            elif medium_market:
+                reasons.append(f"• **Moderate market return ({market_return}%)** - not high enough to overcome early investment advantage of other scenarios")
+            
+            if high_post_payoff:
+                reasons.append(f"• **High post-payoff budget (${post_payoff_annual:,.0f}/yr)** - aggressive investing for 25 years after payoff")
+            
+            if post_payoff_growing:
+                reasons.append(f"• **Growing post-payoff budget (+{post_payoff_budget_increase*100:.1f}%/yr)** - increasing investment capacity over time")
+            
+            if high_appreciation:
+                reasons.append(f"• **Strong home appreciation ({home_appreciation*100:.1f}%)** - equity grows faster, benefiting early ownership")
+            
+            reasons.append(f"• **Guaranteed {RATE_15YR*100:.1f}% return** from interest avoided (~${scenarios['5-Year Payoff']['total_interest']:,.0f} saved)")
+            reasons.append(f"• **25 years** of investing ${annual_invest_post_payoff:,.0f}/yr with {market_desc}")
+            
+            st.markdown("\n".join(reasons))
+        
+        with col2:
+            st.markdown("**Key Numbers:**")
+            st.markdown(f"""
+            - Interest saved: **${scenarios['5-Year Payoff']['total_interest']:,.0f}**
+            - Years investing post-payoff: **25 years**
+            - Annual investment after payoff: **${annual_invest_post_payoff:,.0f}**
+            - Final home value: **${final_row['Home Value']:,.0f}**
+            """)
+            
+            st.markdown("**To make 30-Year win:**")
+            if market_return < 10:
+                st.markdown(f"- Increase market return above ~10%")
+            if high_post_payoff:
+                st.markdown(f"- Lower post-payoff budget")
+    
+    # =========================================================================
+    # 15-YEAR MORTGAGE WINS
+    # =========================================================================
+    elif winner == "15-Year Mortgage":
+        st.success(f"### 🏆 15-Year Mortgage Wins {margin_text}")
+        
+        col1, col2 = st.columns(2)
+        with col1:
+            st.markdown("**Why This Scenario Wins:**")
+            reasons = []
+            
+            reasons.append(f"• **Lower interest rate ({RATE_15YR*100:.1f}% vs {RATE_30YR*100:.1f}%)** - saves ${scenarios['30-Year Mortgage']['total_interest'] - scenarios['15-Year Mortgage']['total_interest']:,.0f} in interest")
+            
+            if medium_market:
+                reasons.append(f"• **Moderate market return ({market_return}%)** - balances early investment vs interest savings")
+            
+            reasons.append(f"• **Best of both worlds** - some early investing (${annual_invest_15yr:,.0f}/yr) + 15 years of aggressive investing")
+            
+            if high_post_payoff:
+                reasons.append(f"• **High post-payoff budget (${post_payoff_annual:,.0f}/yr)** - 15 years of strong contributions")
+            
+            st.markdown("\n".join(reasons))
+        
+        with col2:
+            st.markdown("**Key Numbers:**")
+            st.markdown(f"""
+            - Interest paid: **${scenarios['15-Year Mortgage']['total_interest']:,.0f}**
+            - Early investment (Yrs 1-15): **${annual_invest_15yr:,.0f}/yr**
+            - Post-payoff investment: **${annual_invest_post_payoff:,.0f}/yr**
+            - Years investing post-payoff: **15 years**
+            """)
+            
+            st.markdown("**Close race with:**")
+            st.markdown(f"- {second_place}: only ${margin:,.0f} behind")
+    
+    # =========================================================================
+    # 30-YEAR MORTGAGE WINS
+    # =========================================================================
+    elif winner == "30-Year Mortgage":
+        st.success(f"### 🏆 30-Year Mortgage Wins {margin_text}")
+        
+        col1, col2 = st.columns(2)
+        with col1:
+            st.markdown("**Why This Scenario Wins:**")
+            reasons = []
+            
+            if high_market:
+                reasons.append(f"• **High market return ({market_return}%)** - significantly above mortgage rate ({RATE_30YR*100:.1f}%), so investing beats paying down debt")
+            elif medium_market:
+                reasons.append(f"• **Market return ({market_return}%)** high enough that early investment advantage wins")
+            
+            reasons.append(f"• **Maximum early investment** - ${annual_invest_30yr:,.0f}/yr from day 1")
+            reasons.append(f"• **30 years of compounding** - early dollars grow the most with {market_desc}")
+            
+            if low_post_payoff:
+                reasons.append(f"• **Lower post-payoff budget (${post_payoff_annual:,.0f}/yr)** - reduces advantage of early payoff scenarios")
+            
+            if market_mode == "Historical Random":
+                reasons.append(f"• **Random market timing** - early investment reduces sequence-of-returns risk")
+            
+            st.markdown("\n".join(reasons))
+        
+        with col2:
+            st.markdown("**Key Numbers:**")
+            st.markdown(f"""
+            - Interest paid: **${scenarios['30-Year Mortgage']['total_interest']:,.0f}**
+            - Annual investment (30 yrs): **${annual_invest_30yr:,.0f}/yr**
+            - Total invested in stocks: **${scenarios['30-Year Mortgage']['total_invested']:,.0f}**
+            """)
+            
+            st.markdown("**To make 5-Year win:**")
+            suggestions = []
+            if market_return > 7:
+                suggestions.append(f"- Lower market return below ~7%")
+            if not high_post_payoff:
+                suggestions.append(f"- Increase post-payoff budget")
+            if not post_payoff_growing:
+                suggestions.append(f"- Add post-payoff budget growth")
+            st.markdown("\n".join(suggestions) if suggestions else "- Significantly reduce market return")
+    
+    # =========================================================================
+    # RENT ONLY WINS
+    # =========================================================================
+    elif winner == "Rent Only":
+        st.warning(f"### 🏆 Rent Only Wins {margin_text}")
+        
+        col1, col2 = st.columns(2)
+        with col1:
+            st.markdown("**Why This Scenario Wins (Unusual!):**")
+            reasons = []
+            
+            if high_market:
+                reasons.append(f"• **Very high market return ({market_return}%)** - investing down payment beats equity growth")
+            
+            if low_rent:
+                reasons.append(f"• **Low initial rent (${initial_rent:,.0f}/mo)** - more money available for investing")
+            
+            if low_appreciation:
+                reasons.append(f"• **Low home appreciation ({home_appreciation*100:.1f}%)** - ownership doesn't build equity fast")
+            
+            if not high_rent_growth:
+                reasons.append(f"• **Moderate rent growth ({annual_rent_increase*100:.1f}%/yr)** - rent stays manageable")
+            
+            reasons.append(f"• **Down payment invested immediately** - ${DOWN_PAYMENT + CLOSING_COSTS:,} compounding from day 1")
+            
+            st.markdown("\n".join(reasons))
+        
+        with col2:
+            st.markdown("**Reality Check:**")
+            st.markdown(f"""
+            - Total rent paid: **${scenarios['Rent Only']['total_rent']:,.0f}** over {view_end_year} years
+            - Final rent: **${initial_rent * ((1 + annual_rent_increase) ** view_end_year):,.0f}/mo**
+            - No equity built
+            
+            **Risks not modeled:**
+            - Rent increases can be unpredictable
+            - No housing security
+            - Landlord can sell/not renew
+            """)
+            
+            st.markdown("**To make ownership win:**")
+            st.markdown(f"- Increase home appreciation above {home_appreciation*100:.1f}%")
+            st.markdown(f"- Increase rent growth assumption")
+    
+    # =========================================================================
+    # SETTINGS SUMMARY
+    # =========================================================================
+    with st.expander("📊 Current Settings Summary"):
+        col1, col2, col3 = st.columns(3)
+        with col1:
+            st.markdown(f"""
+            **Market Assumptions:**
+            - Mode: {market_mode}
+            - Return: {market_return}%/yr
+            - Home Appreciation: {home_appreciation*100:.1f}%/yr
+            """)
+        with col2:
+            st.markdown(f"""
+            **Budget Settings:**
+            - Annual Budget: ${annual_budget:,.0f}
+            - Budget Growth: {annual_budget_increase*100:.1f}%/yr
+            - Post-Payoff Budget: ${post_payoff_annual:,.0f}
+            - Post-Payoff Growth: {post_payoff_budget_increase*100:.1f}%/yr
+            """)
+        with col3:
+            st.markdown(f"""
+            **Rent Assumptions:**
+            - Initial Rent: ${initial_rent:,.0f}/mo
+            - Rent Growth: {annual_rent_increase*100:.1f}%/yr
+            - Final Rent (Yr {view_end_year}): ${initial_rent * ((1 + annual_rent_increase) ** view_end_year):,.0f}/mo
+            """)
 
 
 def render_capital_breakdown_table(scenarios: dict, final_home_value: float):
