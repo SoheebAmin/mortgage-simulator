@@ -497,19 +497,32 @@ def render_key_insights(
     
     st.markdown("## 🔑 Key Insights")
     
-    # Winner announcement with margin
-    if margin_pct > 20:
-        margin_text = f"by a **significant margin** (${margin:,.0f} / {margin_pct:.1f}% ahead)"
-    elif margin_pct > 5:
-        margin_text = f"by a **moderate margin** (${margin:,.0f} / {margin_pct:.1f}% ahead)"
-    else:
-        margin_text = f"by a **slim margin** (${margin:,.0f} / {margin_pct:.1f}% ahead) - very close race!"
+    # Determine primary reason for win (short version for header)
+    def get_primary_reason(winner_name):
+        if winner_name == "5-Year Payoff":
+            if low_market:
+                return f"at {market_return}% returns (interest savings > market gains)"
+            elif high_post_payoff:
+                return f"due to high post-payoff investing (${post_payoff_annual:,.0f}/yr)"
+            else:
+                return f"with 25 years of post-payoff investing"
+        elif winner_name == "15-Year Mortgage":
+            return f"balancing early investing + lower rate ({RATE_15YR*100:.1f}%)"
+        elif winner_name == "30-Year Mortgage":
+            if high_market:
+                return f"at {market_return}% returns (early investing wins)"
+            else:
+                return f"due to 30 years of compounding"
+        else:  # Rent Only
+            return f"with down payment invested from day 1"
+    
+    primary_reason = get_primary_reason(winner)
     
     # =========================================================================
     # 5-YEAR PAYOFF WINS
     # =========================================================================
     if winner == "5-Year Payoff":
-        st.success(f"### 🏆 5-Year Payoff Wins {margin_text}")
+        st.success(f"### 🏆 5-Year Payoff Wins (+${margin:,.0f}) — {primary_reason}")
         
         col1, col2 = st.columns(2)
         with col1:
@@ -562,7 +575,7 @@ def render_key_insights(
     # 15-YEAR MORTGAGE WINS
     # =========================================================================
     elif winner == "15-Year Mortgage":
-        st.success(f"### 🏆 15-Year Mortgage Wins {margin_text}")
+        st.success(f"### 🏆 15-Year Mortgage Wins (+${margin:,.0f}) — {primary_reason}")
         
         col1, col2 = st.columns(2)
         with col1:
@@ -605,7 +618,7 @@ def render_key_insights(
     # 30-YEAR MORTGAGE WINS
     # =========================================================================
     elif winner == "30-Year Mortgage":
-        st.success(f"### 🏆 30-Year Mortgage Wins {margin_text}")
+        st.success(f"### 🏆 30-Year Mortgage Wins (+${margin:,.0f}) — {primary_reason}")
         
         col1, col2 = st.columns(2)
         with col1:
@@ -658,7 +671,7 @@ def render_key_insights(
     # RENT ONLY WINS
     # =========================================================================
     elif winner == "Rent Only":
-        st.warning(f"### 🏆 Rent Only Wins {margin_text}")
+        st.warning(f"### 🏆 Rent Only Wins (+${margin:,.0f}) — {primary_reason}")
         
         col1, col2 = st.columns(2)
         with col1:
