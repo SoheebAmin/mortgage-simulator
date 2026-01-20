@@ -325,18 +325,19 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
         else:
             return winner_value - scenario_values[scenario_name]
     
+    # Order: 5-Year, 15-Year, 30-Year, Rent Only (most aggressive to least)
     with col1:
         render_scenario_card(
-            "30-Year Mortgage",
-            scenario_values["30-Year Mortgage"],
+            "5-Year Payoff",
+            scenario_values["5-Year Payoff"],
             display_label,
-            rankings["30-Year Mortgage"],
-            get_behind_amount("30-Year Mortgage"),
-            build_details("30-Year Mortgage", metric_choice),
+            rankings["5-Year Payoff"],
+            get_behind_amount("5-Year Payoff"),
+            build_details("5-Year Payoff", metric_choice),
             is_percentage=is_percentage_metric,
             behind_is_pct=behind_is_percentage
         )
-        render_mc_text("30-Year Mortgage")
+        render_mc_text("5-Year Payoff")
     with col2:
         render_scenario_card(
             "15-Year Mortgage",
@@ -351,16 +352,16 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
         render_mc_text("15-Year Mortgage")
     with col3:
         render_scenario_card(
-            "5-Year Payoff",
-            scenario_values["5-Year Payoff"],
+            "30-Year Mortgage",
+            scenario_values["30-Year Mortgage"],
             display_label,
-            rankings["5-Year Payoff"],
-            get_behind_amount("5-Year Payoff"),
-            build_details("5-Year Payoff", metric_choice),
+            rankings["30-Year Mortgage"],
+            get_behind_amount("30-Year Mortgage"),
+            build_details("30-Year Mortgage", metric_choice),
             is_percentage=is_percentage_metric,
             behind_is_pct=behind_is_percentage
         )
-        render_mc_text("5-Year Payoff")
+        render_mc_text("30-Year Mortgage")
     with col4:
         render_scenario_card(
             "Rent Only",
