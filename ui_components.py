@@ -110,15 +110,15 @@ def render_scenario_card(
             "medal": "🥈"
         },
         3: {
-            # Bronze: Olive/army green-brown - very distinct from gold AND red
-            "bg": "linear-gradient(135deg, #3d3d1a 0%, #6b6b3d 50%, #3d3d1a 100%)",
-            "border": "#8b8b4b",
+            # Bronze: True bronze/copper brown - distinct from gold (more orange) and red
+            "bg": "linear-gradient(135deg, #4a3728 0%, #a0785a 50%, #4a3728 100%)",
+            "border": "#cd7f32",
             "title_color": "#ffffff",
-            "label_color": "#e8e8c8",
+            "label_color": "#f5e6d3",
             "value_color": "#ffffff",
             "rank_text": f"🥉 3rd → {behind_display} behind",
-            "rank_color": "#d4d4a0",
-            "detail_color": "#c0c090",
+            "rank_color": "#ffe4c4",
+            "detail_color": "#deb887",
             "medal": "🥉"
         },
         4: {
@@ -137,9 +137,9 @@ def render_scenario_card(
     
     style = rank_styles[rank]
     
-    # min-height ensures all cards are same size
+    # Fixed height ensures all cards are same size (not min-height)
     st.markdown(f"""
-    <div style="background: {style['bg']}; padding: 15px; border-radius: 12px; border: 2px solid {style['border']}; min-height: 180px;">
+    <div style="background: {style['bg']}; padding: 15px; border-radius: 12px; border: 2px solid {style['border']}; height: 200px; box-sizing: border-box;">
         <div style="color: {style['title_color']}; font-size: 12px; font-weight: 600; margin-bottom: 2px;">{style['medal']} {name}</div>
         <div style="color: {style['label_color']}; font-size: 10px; margin-bottom: 4px;">{metric_label}</div>
         <div style="color: {style['value_color']}; font-size: 28px; font-weight: 700; margin-bottom: 8px;">{main_display}</div>
