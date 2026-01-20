@@ -81,7 +81,9 @@ def main():
         annual_rent_increase=inputs.annual_rent_increase,
         monthly_budget_base=inputs.monthly_budget_base,
         annual_budget_increase=inputs.annual_budget_increase,
-        shuffled_returns=inputs.shuffled_returns
+        shuffled_returns=inputs.shuffled_returns,
+        post_payoff_budget=inputs.post_payoff_budget,
+        annual_post_payoff_increase=inputs.annual_post_payoff_increase
     )
     
     # ==========================================================================

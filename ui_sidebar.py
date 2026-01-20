@@ -54,6 +54,11 @@ class UserInputs:
     monthly_budget_base: float = 0.0    # Monthly budget in dollars
     budget_increase: float = 0.0        # Annual percentage (e.g., 0.0)
     annual_budget_increase: float = 0.0 # As decimal
+    
+    # Post-payoff budget settings (Advanced)
+    post_payoff_budget: float = 0.0           # Monthly budget after mortgage paid off
+    post_payoff_budget_increase: float = 0.0  # Annual percentage
+    annual_post_payoff_increase: float = 0.0  # As decimal
 
 
 def render_sidebar() -> UserInputs:
@@ -175,6 +180,27 @@ def render_sidebar() -> UserInputs:
     )
     
     # ==========================================================================
+    # ADVANCED: POST-PAYOFF BUDGET
+    # ==========================================================================
+    with st.sidebar.expander("🔧 Advanced: Post-Payoff Budget"):
+        st.caption("After mortgage is paid off, use a different monthly budget")
+        
+        post_payoff_budget = st.slider(
+            "Post-Payoff Monthly Budget ($)",
+            min_value=929,  # At least hidden costs
+            max_value=int(monthly_budget_base),
+            value=int(monthly_budget_base),  # Default: same as main budget
+            step=100,
+            help="Monthly budget available for investment after your mortgage is paid off. Hidden costs ($929/mo) are deducted first, rest goes to investment."
+        )
+        
+        post_payoff_budget_increase = st.slider(
+            "Post-Payoff Budget Growth (%)",
+            min_value=0.0, max_value=10.0, value=0.0, step=0.5,
+            help="Annual growth rate for the post-payoff budget."
+        )
+    
+    # ==========================================================================
     # VIEW RANGE (which years to compare)
     # ==========================================================================
     st.sidebar.subheader("📅 View Range")
@@ -227,6 +253,7 @@ def render_sidebar() -> UserInputs:
     annual_home_appreciation = home_appreciation / 100
     annual_rent_increase = rent_increase / 100
     annual_budget_increase = budget_increase / 100
+    annual_post_payoff_increase = post_payoff_budget_increase / 100
     historical_scale = market_return / HISTORICAL_AVG
     
     return UserInputs(
@@ -245,4 +272,7 @@ def render_sidebar() -> UserInputs:
         monthly_budget_base=monthly_budget_base,
         budget_increase=budget_increase,
         annual_budget_increase=annual_budget_increase,
+        post_payoff_budget=float(post_payoff_budget),
+        post_payoff_budget_increase=post_payoff_budget_increase,
+        annual_post_payoff_increase=annual_post_payoff_increase,
     )

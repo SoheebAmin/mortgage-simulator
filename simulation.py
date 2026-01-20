@@ -90,7 +90,9 @@ def run_simulation(
     annual_rent_increase: float,
     monthly_budget_base: float,
     annual_budget_increase: float,
-    shuffled_returns: dict = None
+    shuffled_returns: dict = None,
+    post_payoff_budget: float = None,
+    annual_post_payoff_increase: float = 0.0
 ) -> tuple[pd.DataFrame, dict, float]:
     """
     Run the full 30-year simulation for all scenarios.
@@ -104,6 +106,8 @@ def run_simulation(
         annual_rent_increase: Annual rent increase rate (decimal)
         monthly_budget_base: Starting monthly housing/investment budget
         annual_budget_increase: Annual budget growth rate (decimal)
+        post_payoff_budget: Monthly budget to use after mortgage is paid off (default: same as monthly_budget_base)
+        annual_post_payoff_increase: Annual growth rate for post-payoff budget (decimal)
     
     Returns:
         Tuple of (results_df, final_scenarios_dict, final_home_value)
@@ -113,6 +117,9 @@ def run_simulation(
     - To track new metrics: Add fields to scenarios dict and results list
     - To implement year-based strategy changes: Add conditionals in the month loop
     """
+    # Default post-payoff budget to same as main budget if not specified
+    if post_payoff_budget is None:
+        post_payoff_budget = monthly_budget_base
     
     # Initialize scenario state
     # Each scenario tracks: invested (portfolio value), balance (mortgage remaining),
@@ -156,6 +163,20 @@ def run_simulation(
     current_budget = monthly_budget_base
     monthly_home_appreciation = (1 + annual_home_appreciation)**(1/12) - 1
     
+    # Track post-payoff budgets for each scenario (start when they pay off)
+    # These grow independently from when payoff occurs
+    post_payoff_budgets = {
+        "30-Year Mortgage": post_payoff_budget,
+        "15-Year Mortgage": post_payoff_budget,
+        "5-Year Payoff": post_payoff_budget,
+    }
+    # Track if paid off (to know when to start using post-payoff budget)
+    paid_off = {
+        "30-Year Mortgage": False,
+        "15-Year Mortgage": False,
+        "5-Year Payoff": False,
+    }
+    
     # ==========================================================================
     # MAIN SIMULATION LOOP - 360 months (30 years)
     # ==========================================================================
@@ -171,6 +192,10 @@ def run_simulation(
         # Budget increases annually (at start of each new year after year 1)
         if m % 12 == 1 and m > 1:
             current_budget *= (1 + annual_budget_increase)
+            # Also grow post-payoff budgets for scenarios that have paid off
+            for scenario_name in post_payoff_budgets:
+                if paid_off[scenario_name]:
+                    post_payoff_budgets[scenario_name] *= (1 + annual_post_payoff_increase)
         
         month_budget = current_budget
         current_home_value *= (1 + monthly_home_appreciation)
@@ -180,16 +205,22 @@ def run_simulation(
         # Standard mortgage payment, invests the difference
         # ----------------------------------------------------------------------
         s = scenarios["30-Year Mortgage"]
+        scenario_name = "30-Year Mortgage"
         if s["balance"] > 0:
             interest = s["balance"] * s["rate"]
             s["total_interest"] += interest
             principal = min(s["balance"], s["pmt"] - interest)
             s["balance"] -= principal
             housing_cost = s["pmt"] + HIDDEN_COSTS
+            effective_budget = month_budget
         else:
-            housing_cost = HIDDEN_COSTS  # Mortgage paid off
+            # Mortgage paid off - use post-payoff budget
+            if not paid_off[scenario_name]:
+                paid_off[scenario_name] = True  # Mark as just paid off
+            housing_cost = HIDDEN_COSTS
+            effective_budget = post_payoff_budgets[scenario_name]
         
-        investable = month_budget - housing_cost
+        investable = effective_budget - housing_cost
         if investable > 0:
             s["total_invested"] += investable
         s["invested"] = (s["invested"] + max(0, investable)) * (1 + monthly_return)
@@ -199,16 +230,22 @@ def run_simulation(
         # Standard 15-year payment, invests the difference
         # ----------------------------------------------------------------------
         s = scenarios["15-Year Mortgage"]
+        scenario_name = "15-Year Mortgage"
         if s["balance"] > 0:
             interest = s["balance"] * s["rate"]
             s["total_interest"] += interest
             principal = min(s["balance"], s["pmt"] - interest)
             s["balance"] -= principal
             housing_cost = s["pmt"] + HIDDEN_COSTS
+            effective_budget = month_budget
         else:
-            housing_cost = HIDDEN_COSTS  # Mortgage paid off
+            # Mortgage paid off - use post-payoff budget
+            if not paid_off[scenario_name]:
+                paid_off[scenario_name] = True
+            housing_cost = HIDDEN_COSTS
+            effective_budget = post_payoff_budgets[scenario_name]
         
-        investable = month_budget - housing_cost
+        investable = effective_budget - housing_cost
         if investable > 0:
             s["total_invested"] += investable
         s["invested"] = (s["invested"] + max(0, investable)) * (1 + monthly_return)
@@ -218,6 +255,7 @@ def run_simulation(
         # Uses ALL available budget to pay mortgage, then invests everything
         # ----------------------------------------------------------------------
         s = scenarios["5-Year Payoff"]
+        scenario_name = "5-Year Payoff"
         if s["balance"] > 0:
             interest = s["balance"] * s["rate"]
             s["total_interest"] += interest
@@ -226,10 +264,15 @@ def run_simulation(
             principal = min(s["balance"], max_toward_mortgage - interest)
             s["balance"] -= principal
             housing_cost = interest + principal + HIDDEN_COSTS
+            effective_budget = month_budget
         else:
-            housing_cost = HIDDEN_COSTS  # Mortgage paid off
+            # Mortgage paid off - use post-payoff budget
+            if not paid_off[scenario_name]:
+                paid_off[scenario_name] = True
+            housing_cost = HIDDEN_COSTS
+            effective_budget = post_payoff_budgets[scenario_name]
         
-        investable = month_budget - housing_cost
+        investable = effective_budget - housing_cost
         if investable > 0:
             s["total_invested"] += investable
         s["invested"] = (s["invested"] + max(0, investable)) * (1 + monthly_return)
