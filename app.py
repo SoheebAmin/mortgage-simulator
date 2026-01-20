@@ -72,10 +72,6 @@ def main():
     # ==========================================================================
     # RUN SIMULATION
     # ==========================================================================
-    # DEBUG: Show what's being passed to simulation
-    if inputs.market_mode != "Flat Assumption":
-        st.caption(f"🔧 DEBUG: historical_scale={inputs.historical_scale:.4f}, market_return={inputs.market_return}%")
-    
     df_full, scenarios, final_home_value = run_simulation(
         market_mode=inputs.market_mode,
         annual_invest_return=inputs.annual_invest_return,
