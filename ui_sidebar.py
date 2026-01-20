@@ -137,11 +137,13 @@ def render_sidebar() -> UserInputs:
     # Show shift info for historical modes
     if market_mode != "Flat Assumption":
         shift = market_return - HISTORICAL_AVG
-        st.sidebar.caption(f"Shift: {shift:+.1f}% applied to each historical year")
+        # Verify shift calculation
+        expected_avg = HISTORICAL_AVG + shift
+        st.sidebar.caption(f"Target avg: {market_return:.1f}% | Shift: {shift:+.1f}%")
         # Show sample adjusted returns for verification
         sample_years = [1995, 2008, 2020]  # Best, worst, recent
-        samples = [f"{yr}: {SP500_HISTORICAL[yr]:+.0f}% → {SP500_HISTORICAL[yr] + shift:+.0f}%" for yr in sample_years]
-        st.sidebar.caption(f"Sample: {', '.join(samples)}")
+        samples = [f"{SP500_HISTORICAL[yr] + shift:+.0f}%" for yr in sample_years]
+        st.sidebar.caption(f"Adjusted samples: {', '.join(samples)}")
     
     s = SLIDER_DEFAULTS["home_appreciation"]
     home_appreciation = st.sidebar.slider(
