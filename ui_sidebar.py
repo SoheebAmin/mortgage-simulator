@@ -147,10 +147,11 @@ def render_sidebar() -> UserInputs:
     
     s = SLIDER_DEFAULTS["initial_rent"]
     initial_rent = st.sidebar.slider(
-        "Initial Monthly Rent ($)",
+        "Initial Monthly Rent",
         min_value=s["min"], max_value=s["max"], value=s["default"], step=s["step"],
         help="Market rate for a 4BR ~3,800 sq ft in Oakville, MO"
     )
+    st.sidebar.caption(f"**${initial_rent:,}/month**")
     
     s = SLIDER_DEFAULTS["rent_increase"]
     rent_increase = st.sidebar.slider(
@@ -172,10 +173,11 @@ def render_sidebar() -> UserInputs:
     st.sidebar.caption(f"Min: ${min_annual:,}/yr (covers 15-yr mortgage + costs)")
     
     annual_budget = st.sidebar.slider(
-        "Annual Budget ($)",
+        "Annual Budget",
         min_value=min_annual, max_value=max_annual, value=default_annual, step=1000,
         help=f"Total cash available for housing OR investment per year. Default ${default_annual:,} is your 5-year aggressive payoff amount."
     )
+    st.sidebar.caption(f"**${annual_budget:,}/year** (${annual_budget/12:,.0f}/month)")
     monthly_budget_base = annual_budget / 12  # Convert to monthly for simulation
     
     s = SLIDER_DEFAULTS["budget_increase"]
@@ -194,13 +196,14 @@ def render_sidebar() -> UserInputs:
         min_post_payoff_annual = int(929 * 12)  # ~$11,148/year for remaining home costs
         
         post_payoff_annual = st.slider(
-            "Post-Payoff Annual Budget ($)",
+            "Post-Payoff Annual Budget",
             min_value=min_post_payoff_annual,
             max_value=max_annual,
             value=annual_budget,  # Default: same as main budget
             step=1000,
             help="Annual budget available for investment after mortgage is paid off. Remaining home costs (~$11k/yr: taxes, insurance, repairs, HOA) are deducted first, rest goes to investment."
         )
+        st.caption(f"**${post_payoff_annual:,}/year** (${post_payoff_annual/12:,.0f}/month)")
         post_payoff_budget = post_payoff_annual / 12  # Convert to monthly for simulation
         
         post_payoff_budget_increase = st.slider(
