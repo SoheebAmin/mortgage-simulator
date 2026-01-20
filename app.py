@@ -132,10 +132,11 @@ def main():
     
     with col_right:
         st.markdown("##### 📈 Scenarios")
-        sc_cols = st.columns(4)
-        show_30yr = sc_cols[0].checkbox("30-Yr", value=True)
+        # Tighter columns with gap spec (order matches cards: 5-Yr, 15-Yr, 30-Yr, Rent)
+        sc_cols = st.columns([1, 1, 1, 1, 2], gap="small")
+        show_5yr = sc_cols[0].checkbox("5-Yr", value=True)
         show_15yr = sc_cols[1].checkbox("15-Yr", value=True)
-        show_5yr = sc_cols[2].checkbox("5-Yr", value=True)
+        show_30yr = sc_cols[2].checkbox("30-Yr", value=True)
         show_rent = sc_cols[3].checkbox("Rent", value=True)
         st.caption("🖱️ Scroll to zoom • Drag to pan • Double-click to reset")
     

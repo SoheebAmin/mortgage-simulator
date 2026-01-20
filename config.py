@@ -103,7 +103,7 @@ SLIDER_DEFAULTS = {
 SCENARIO_COLORS = {
     "30-Year Mortgage": "#FF9F43",   # Orange
     "15-Year Mortgage": "#7BED9F",   # Light Green
-    "5-Year Payoff": "#2E8B57",      # Dark Green
+    "5-Year Payoff": "#006400",      # Dark Green (more distinct)
     "Rent Only": "#EE5A5A"           # Red
 }
 
