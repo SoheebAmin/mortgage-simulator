@@ -57,7 +57,6 @@ from ui_components import (
     render_winner_cards,
     render_key_insights,
     render_capital_breakdown_table,
-    render_fixed_parameters,
     render_historical_mapping_table
 )
 
@@ -200,9 +199,8 @@ def main():
     render_key_insights(df, inputs.market_return, inputs.monthly_budget_base)
     
     # --------------------------------------------------------------------------
-    # SECTION 6: Reference Information
+    # SECTION 6: Historical Mapping Reference (if applicable)
     # --------------------------------------------------------------------------
-    render_fixed_parameters(inputs.monthly_budget_base, inputs.budget_increase)
     render_historical_mapping_table(inputs.market_mode, inputs.market_return, inputs.historical_scale, inputs.shuffled_returns)
 
 

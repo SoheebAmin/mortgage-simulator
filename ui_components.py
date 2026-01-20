@@ -385,41 +385,6 @@ def render_capital_breakdown_table(scenarios: dict, final_home_value: float):
     return capital_df  # Return unformatted for charting
 
 
-def render_fixed_parameters(monthly_budget_base: float, budget_increase: float):
-    """
-    Render the expandable Fixed Parameters reference section.
-    
-    Args:
-        monthly_budget_base: Current monthly budget
-        budget_increase: Annual budget increase percentage
-    
-    MODIFICATION GUIDE:
-    - To add new parameters: Add rows to the markdown table below
-    - Values come from config.py - import them if needed
-    """
-    from config import MIN_BUDGET
-    
-    with st.expander("📌 Fixed Parameters (Your Actual Numbers)"):
-        st.markdown(f"""
-        | Parameter | Value |
-        |-----------|-------|
-        | Home Purchase Price | ${HOME_VALUE_START:,} |
-        | Down Payment (15%) | ${DOWN_PAYMENT:,} |
-        | Closing Costs | ${CLOSING_COSTS:,} |
-        | Loan Amount | $424,500 |
-        | 30-Year Rate | 7.0% |
-        | 15-Year Rate | 6.5% |
-        | 30-Year Monthly Payment | $2,824.21 |
-        | 15-Year Monthly Payment | $3,697.85 |
-        | Property Tax | $500/month |
-        | Insurance | $200/month |
-        | Repairs/Maintenance | $200/month |
-        | HOA | $29.17/month |
-        | Hidden Costs Total | ${HIDDEN_COSTS:,.2f}/month |
-        | **Minimum Budget Required** | ${MIN_BUDGET:,.2f}/month |
-        | **Current Budget (adjustable)** | ${monthly_budget_base:,.0f}/month |
-        | **Budget Annual Increase** | {budget_increase:.1f}% |
-        """)
 
 
 def render_historical_mapping_table(market_mode: str, market_return: float, historical_scale: float, shuffled_returns: dict = None):

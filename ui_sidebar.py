@@ -200,6 +200,28 @@ def render_sidebar() -> UserInputs:
     st.sidebar.caption(f"Viewing: {2025 + view_start_year} → {2025 + view_end_year}")
     
     # ==========================================================================
+    # FIXED PARAMETERS (Reference Only - Not Adjustable)
+    # ==========================================================================
+    with st.sidebar.expander("📌 Fixed Parameters"):
+        st.markdown("""
+        | Parameter | Value |
+        |-----------|-------|
+        | Home Price | $500,000 |
+        | Down Payment | $75,000 (15%) |
+        | Closing Costs | $7,000 |
+        | Loan Amount | $424,500 |
+        | 30-Year Rate | 7.0% |
+        | 15-Year Rate | 6.5% |
+        | 30-Yr Payment | $2,824/mo |
+        | 15-Yr Payment | $3,698/mo |
+        | Property Tax | $500/mo |
+        | Insurance | $200/mo |
+        | Repairs | $200/mo |
+        | HOA | $29/mo |
+        | **Hidden Costs** | **$929/mo** |
+        """)
+    
+    # ==========================================================================
     # CONVERT TO DECIMALS AND CALCULATE DERIVED VALUES
     # ==========================================================================
     annual_invest_return = market_return / 100
