@@ -220,11 +220,14 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
         rankings = {name: rank + 1 for rank, (name, _) in enumerate(sorted_by_roi)}
         winner = sorted_by_roi[0][0]
         winner_value = scenario_values[winner]
+        # For "behind" calculation, use NET WORTH difference (not capital difference)
+        winner_net_worth = all_values[winner]["net_worth"]
     else:
         sorted_scenarios = sorted(scenario_values.items(), key=lambda x: x[1], reverse=True)
         rankings = {name: rank + 1 for rank, (name, _) in enumerate(sorted_scenarios)}
         winner = sorted_scenarios[0][0]
         winner_value = sorted_scenarios[0][1]
+        winner_net_worth = None  # Not needed for other metrics
     
     def build_details(name: str, metric: str) -> list:
         """Build relevant detail lines based on selected metric."""
@@ -271,13 +274,21 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
             total = monte_carlo_results.get("total_simulations", 500)
             st.markdown(f'<div style="text-align: center; color: #6b7280; font-size: 11px; margin-top: 4px;">Wins {pct:.1f}% in {total} scenarios</div>', unsafe_allow_html=True)
     
+    # Helper to calculate "behind" amount
+    # For Total Cash Invested, use NET WORTH difference (not capital)
+    def get_behind_amount(scenario_name):
+        if metric_choice == "Total Cash Invested":
+            return winner_net_worth - all_values[scenario_name]["net_worth"]
+        else:
+            return winner_value - scenario_values[scenario_name]
+    
     with col1:
         render_scenario_card(
             "30-Year Mortgage",
             scenario_values["30-Year Mortgage"],
             display_label,
             rankings["30-Year Mortgage"],
-            winner_value - scenario_values["30-Year Mortgage"],
+            get_behind_amount("30-Year Mortgage"),
             build_details("30-Year Mortgage", metric_choice),
             is_percentage=is_percentage_metric
         )
@@ -288,7 +299,7 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
             scenario_values["15-Year Mortgage"],
             display_label,
             rankings["15-Year Mortgage"],
-            winner_value - scenario_values["15-Year Mortgage"],
+            get_behind_amount("15-Year Mortgage"),
             build_details("15-Year Mortgage", metric_choice),
             is_percentage=is_percentage_metric
         )
@@ -299,7 +310,7 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
             scenario_values["5-Year Payoff"],
             display_label,
             rankings["5-Year Payoff"],
-            winner_value - scenario_values["5-Year Payoff"],
+            get_behind_amount("5-Year Payoff"),
             build_details("5-Year Payoff", metric_choice),
             is_percentage=is_percentage_metric
         )
@@ -310,7 +321,7 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
             scenario_values["Rent Only"],
             display_label,
             rankings["Rent Only"],
-            winner_value - scenario_values["Rent Only"],
+            get_behind_amount("Rent Only"),
             build_details("Rent Only", metric_choice),
             is_percentage=is_percentage_metric
         )
