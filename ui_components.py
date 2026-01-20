@@ -36,7 +36,8 @@ def render_scenario_card(
     rank: int, 
     behind_amount: float = 0,
     details: list = None,
-    is_percentage: bool = False
+    is_percentage: bool = False,
+    behind_is_pct: bool = False
 ):
     """
     Render a scenario result card with the selected metric as main value.
@@ -49,6 +50,7 @@ def render_scenario_card(
         behind_amount: How much behind the winner (0 for winner)
         details: List of tuples [(label, value, color), ...] for additional details
         is_percentage: If True, format main_value as percentage instead of dollars
+        behind_is_pct: If True, format behind_amount as percentage (for ROI comparison)
     
     MODIFICATION GUIDE:
     - To change card styling: Modify the CSS in the markdown strings below
@@ -59,9 +61,15 @@ def render_scenario_card(
     # Format main value
     if is_percentage:
         main_display = f"+{main_value:.1f}%" if main_value >= 0 else f"{main_value:.1f}%"
-        behind_display = f"{behind_amount:.1f}%" if behind_amount != 0 else ""
     else:
         main_display = f"${main_value:,.0f}"
+    
+    # Format behind amount (can be % even if main value is $)
+    if behind_is_pct:
+        behind_display = f"{behind_amount:.1f}% ROI" if behind_amount != 0 else ""
+    elif is_percentage:
+        behind_display = f"{behind_amount:.1f}%" if behind_amount != 0 else ""
+    else:
         behind_display = f"${behind_amount:,.0f}" if behind_amount != 0 else ""
     
     # Build details HTML
@@ -102,20 +110,21 @@ def render_scenario_card(
             "medal": "🥈"
         },
         3: {
-            # Bronze: More reddish-brown/copper, distinct from gold
-            "bg": "linear-gradient(135deg, #4a2c17 0%, #8b4513 50%, #4a2c17 100%)",
-            "border": "#b87333",
+            # Bronze: Olive/army green-brown - very distinct from gold AND red
+            "bg": "linear-gradient(135deg, #3d3d1a 0%, #6b6b3d 50%, #3d3d1a 100%)",
+            "border": "#8b8b4b",
             "title_color": "#ffffff",
-            "label_color": "#f5deb3",
+            "label_color": "#e8e8c8",
             "value_color": "#ffffff",
             "rank_text": f"🥉 3rd → {behind_display} behind",
-            "rank_color": "#ffe4c4",
-            "detail_color": "#deb887",
+            "rank_color": "#d4d4a0",
+            "detail_color": "#c0c090",
             "medal": "🥉"
         },
         4: {
-            "bg": "linear-gradient(135deg, #4a1a1a 0%, #8b2525 50%, #4a1a1a 100%)",
-            "border": "#dc2626",
+            # Red: Darker, more maroon - clearly "loser" territory
+            "bg": "linear-gradient(135deg, #2d0a0a 0%, #6b1a1a 50%, #2d0a0a 100%)",
+            "border": "#991b1b",
             "title_color": "#ffffff",
             "label_color": "#fecaca",
             "value_color": "#ffffff",
@@ -223,14 +232,16 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
         rankings = {name: rank + 1 for rank, (name, _) in enumerate(sorted_by_roi)}
         winner = sorted_by_roi[0][0]
         winner_value = scenario_values[winner]
-        # For "behind" calculation, use NET WORTH difference (not capital difference)
-        winner_net_worth = all_values[winner]["net_worth"]
+        # For "behind" calculation, use ROI difference (percentage points)
+        winner_roi = all_values[winner]["return_pct"]
+        behind_is_percentage = True
     else:
         sorted_scenarios = sorted(scenario_values.items(), key=lambda x: x[1], reverse=True)
         rankings = {name: rank + 1 for rank, (name, _) in enumerate(sorted_scenarios)}
         winner = sorted_scenarios[0][0]
         winner_value = sorted_scenarios[0][1]
-        winner_net_worth = None  # Not needed for other metrics
+        winner_roi = None  # Not needed for other metrics
+        behind_is_percentage = False
     
     def build_details(name: str, metric: str) -> list:
         """Build relevant detail lines based on selected metric."""
@@ -278,10 +289,11 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
             st.markdown(f'<div style="text-align: center; color: #6b7280; font-size: 11px; margin-top: 4px;">Wins {pct:.1f}% in {total} scenarios</div>', unsafe_allow_html=True)
     
     # Helper to calculate "behind" amount
-    # For Total Cash Invested, use NET WORTH difference (not capital)
+    # For Total Cash Invested, use ROI difference (percentage points behind in return)
     def get_behind_amount(scenario_name):
         if metric_choice == "Total Cash Invested":
-            return winner_net_worth - all_values[scenario_name]["net_worth"]
+            # Return the ROI difference (percentage points)
+            return winner_roi - all_values[scenario_name]["return_pct"]
         else:
             return winner_value - scenario_values[scenario_name]
     
@@ -293,7 +305,8 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
             rankings["30-Year Mortgage"],
             get_behind_amount("30-Year Mortgage"),
             build_details("30-Year Mortgage", metric_choice),
-            is_percentage=is_percentage_metric
+            is_percentage=is_percentage_metric,
+            behind_is_pct=behind_is_percentage
         )
         render_mc_text("30-Year Mortgage")
     with col2:
@@ -304,7 +317,8 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
             rankings["15-Year Mortgage"],
             get_behind_amount("15-Year Mortgage"),
             build_details("15-Year Mortgage", metric_choice),
-            is_percentage=is_percentage_metric
+            is_percentage=is_percentage_metric,
+            behind_is_pct=behind_is_percentage
         )
         render_mc_text("15-Year Mortgage")
     with col3:
@@ -315,7 +329,8 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
             rankings["5-Year Payoff"],
             get_behind_amount("5-Year Payoff"),
             build_details("5-Year Payoff", metric_choice),
-            is_percentage=is_percentage_metric
+            is_percentage=is_percentage_metric,
+            behind_is_pct=behind_is_percentage
         )
         render_mc_text("5-Year Payoff")
     with col4:
@@ -326,7 +341,8 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
             rankings["Rent Only"],
             get_behind_amount("Rent Only"),
             build_details("Rent Only", metric_choice),
-            is_percentage=is_percentage_metric
+            is_percentage=is_percentage_metric,
+            behind_is_pct=behind_is_percentage
         )
         render_mc_text("Rent Only")
 
