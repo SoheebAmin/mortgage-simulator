@@ -89,8 +89,10 @@ HISTORICAL_AVG = sum(SP500_HISTORICAL.values()) / len(SP500_HISTORICAL)  # ~10.4
 # Modify these to change the sidebar slider behavior
 # =============================================================================
 SLIDER_DEFAULTS = {
-    "market_return": {"min": 5.0, "max": 12.0, "default": 10.4, "step": 0.1},
-    "home_appreciation": {"min": 2.0, "max": 6.0, "default": 3.8, "step": 0.1},
+    # Market return: -10% allows depression-level scenarios (1929-1932 had -40% years)
+    # Home appreciation: -5% allows 2008-style crash scenarios
+    "market_return": {"min": -10.0, "max": 12.0, "default": 10.4, "step": 0.1},
+    "home_appreciation": {"min": -5.0, "max": 6.0, "default": 3.8, "step": 0.1},
     "initial_rent": {"min": 2500, "max": 4000, "default": 3200, "step": 50},
     "rent_increase": {"min": 2.0, "max": 5.0, "default": 3.5, "step": 0.1},
     "monthly_budget": {"min": int(MIN_BUDGET), "max": 15000, "default": int(DEFAULT_BUDGET), "step": 100},

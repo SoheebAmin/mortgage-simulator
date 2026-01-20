@@ -155,8 +155,8 @@ def build_main_comparison_chart(
             range=[y_min, y_max],
             autorange=False,
             fixedrange=False,
-            rangemode="tozero",
-            minallowed=y_min,
+            # Allow negative values for depression scenarios
+            minallowed=y_min * 1.1 if y_min < 0 else y_min,
             maxallowed=y_max * 1.1,
         ),
         xaxis=dict(
