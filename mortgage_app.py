@@ -47,16 +47,35 @@ DEFAULT_BUDGET = PMT_5YR + HIDDEN_COSTS  # ~$9,235.84/month
 
 MONTHS = 360  # 30 years
 
+# Historical S&P 500 annual returns (1995-2024) - maps to simulation years 2026-2055
+# Source: S&P 500 total return including dividends
+SP500_HISTORICAL = {
+    1995: 37.58, 1996: 22.96, 1997: 33.36, 1998: 28.58, 1999: 21.04,
+    2000: -9.10, 2001: -11.89, 2002: -22.10, 2003: 28.68, 2004: 10.88,
+    2005: 4.91, 2006: 15.79, 2007: 5.49, 2008: -37.00, 2009: 26.46,
+    2010: 15.06, 2011: 2.11, 2012: 16.00, 2013: 32.39, 2014: 13.69,
+    2015: 1.38, 2016: 11.96, 2017: 21.83, 2018: -4.38, 2019: 31.49,
+    2020: 18.40, 2021: 28.71, 2022: -18.11, 2023: 26.29, 2024: 25.02
+}
+# Calculate historical average (geometric mean would be more accurate, but arithmetic for simplicity)
+HISTORICAL_AVG = sum(SP500_HISTORICAL.values()) / len(SP500_HISTORICAL)  # ~10.4%
+
 # =============================================================================
 # SIDEBAR - SLIDERS
 # =============================================================================
 st.sidebar.header("📊 Adjust Assumptions")
 
 st.sidebar.subheader("Investment & Appreciation")
+market_mode = st.sidebar.radio(
+    "Market Return Mode",
+    ["Flat Assumption", "Historical Mapping"],
+    horizontal=True,
+    help="Flat: Same return every year. Historical: Uses actual S&P 500 returns from 1995-2024 mapped to 2026-2055."
+)
 market_return = st.sidebar.slider(
     "Annual Market Return (%)",
     min_value=5.0, max_value=12.0, value=10.4, step=0.1,
-    help="S&P 500 historical average is ~10.4%. Conservative: 7%, Optimistic: 12%"
+    help="Flat: This exact rate each year. Historical: Scales all historical returns so average equals this value."
 )
 home_appreciation = st.sidebar.slider(
     "Annual Home Appreciation (%)",
@@ -91,11 +110,32 @@ budget_increase = st.sidebar.slider(
 
 # Convert percentages to decimals
 annual_invest_return = market_return / 100
-monthly_invest_return = (1 + annual_invest_return)**(1/12) - 1
 annual_home_appreciation = home_appreciation / 100
 monthly_home_appreciation = (1 + annual_home_appreciation)**(1/12) - 1
 annual_rent_increase = rent_increase / 100
 annual_budget_increase = budget_increase / 100
+
+# Calculate scaling factor for historical mapping
+# If user sets 8% and historical avg is 10.4%, scale = 8/10.4 = 0.769
+historical_scale = market_return / HISTORICAL_AVG
+
+def get_annual_return(year):
+    """Get the annual return for a simulation year (2026-2055)"""
+    if market_mode == "Flat Assumption":
+        return annual_invest_return
+    else:
+        # Map simulation year to historical year: 2026 -> 1995, 2027 -> 1996, etc.
+        historical_year = 1995 + (year - 2026)
+        if historical_year in SP500_HISTORICAL:
+            # Scale historical return so average matches slider
+            return (SP500_HISTORICAL[historical_year] / 100) * historical_scale
+        else:
+            return annual_invest_return  # Fallback
+
+def get_monthly_return(year):
+    """Convert annual return to monthly compounding rate"""
+    annual = get_annual_return(year)
+    return (1 + annual)**(1/12) - 1
 
 # =============================================================================
 # SIMULATION ENGINE
@@ -126,6 +166,10 @@ def run_simulation():
     current_budget = monthly_budget_base  # Start with base budget
 
     for m in range(1, MONTHS + 1):
+        # Calculate current simulation year (2026 for months 1-12, 2027 for 13-24, etc.)
+        current_year = 2025 + ((m - 1) // 12) + 1
+        monthly_return = get_monthly_return(current_year)
+        
         # Budget increases annually (at start of each new year after year 1)
         if m % 12 == 1 and m > 1:
             current_budget *= (1 + annual_budget_increase)
@@ -146,7 +190,7 @@ def run_simulation():
         investable = month_budget - housing_cost
         if investable > 0:
             s["total_invested"] += investable
-        s["invested"] = (s["invested"] + max(0, investable)) * (1 + monthly_invest_return)
+        s["invested"] = (s["invested"] + max(0, investable)) * (1 + monthly_return)
 
         # 2. 15-Year Scenario
         s = scenarios["15-Year Mortgage"]
@@ -161,7 +205,7 @@ def run_simulation():
         investable = month_budget - housing_cost
         if investable > 0:
             s["total_invested"] += investable
-        s["invested"] = (s["invested"] + max(0, investable)) * (1 + monthly_invest_return)
+        s["invested"] = (s["invested"] + max(0, investable)) * (1 + monthly_return)
 
         # 3. 5-Year Payoff (pays mortgage as aggressively as budget allows)
         s = scenarios["5-Year Payoff"]
@@ -179,7 +223,7 @@ def run_simulation():
         investable = month_budget - housing_cost
         if investable > 0:
             s["total_invested"] += investable
-        s["invested"] = (s["invested"] + max(0, investable)) * (1 + monthly_invest_return)
+        s["invested"] = (s["invested"] + max(0, investable)) * (1 + monthly_return)
 
         # 4. Rent Only
         s = scenarios["Rent Only"]
@@ -193,13 +237,13 @@ def run_simulation():
         if investable >= 0:
             # Can afford rent, invest the rest
             s["total_invested"] += investable
-            s["invested"] = (s["invested"] + investable) * (1 + monthly_invest_return)
+            s["invested"] = (s["invested"] + investable) * (1 + monthly_return)
         else:
             # Rent exceeds budget - must liquidate investments!
             shortfall = abs(investable)
             s["total_invested"] -= shortfall  # Track as negative contribution
             # First apply growth, then withdraw
-            s["invested"] = s["invested"] * (1 + monthly_invest_return) - shortfall
+            s["invested"] = s["invested"] * (1 + monthly_return) - shortfall
             # Can't go below zero
             if s["invested"] < 0:
                 s["invested"] = 0
@@ -785,3 +829,24 @@ with st.expander("📌 Fixed Parameters (Your Actual Numbers)"):
     | **Current Budget (adjustable)** | ${monthly_budget_base:,.0f}/month |
     | **Budget Annual Increase** | {budget_increase:.1f}% |
     """)
+
+# Show historical mapping if that mode is selected
+if market_mode == "Historical Mapping":
+    with st.expander("📈 Historical S&P 500 Mapping (1995-2024 → 2026-2055)"):
+        st.markdown(f"**Scaling Factor:** {historical_scale:.2f}x (to achieve {market_return}% average)")
+        
+        # Create mapping table
+        mapping_data = []
+        for sim_year in range(2026, 2056):
+            hist_year = 1995 + (sim_year - 2026)
+            orig_return = SP500_HISTORICAL[hist_year]
+            scaled_return = orig_return * historical_scale
+            mapping_data.append({
+                "Sim Year": sim_year,
+                "Historical Year": hist_year,
+                "Original Return": f"{orig_return:.1f}%",
+                "Scaled Return": f"{scaled_return:.1f}%"
+            })
+        
+        mapping_df = pd.DataFrame(mapping_data)
+        st.dataframe(mapping_df, use_container_width=True, hide_index=True, height=300)
