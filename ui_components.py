@@ -498,12 +498,13 @@ def render_key_insights(
     st.markdown("## 🔑 Key Insights")
     
     # Determine primary reason for win (short version for header)
+    # Note: Avoid $ signs as Streamlit interprets them as LaTeX
     def get_primary_reason(winner_name):
         if winner_name == "5-Year Payoff":
             if low_market:
-                return f"at {market_return}% returns (interest savings > market gains)"
+                return f"at {market_return}% returns (interest savings beat market)"
             elif high_post_payoff:
-                return f"due to high post-payoff investing (${post_payoff_annual:,.0f}/yr)"
+                return f"due to high post-payoff investing ({post_payoff_annual/1000:.0f}k/yr)"
             else:
                 return f"with 25 years of post-payoff investing"
         elif winner_name == "15-Year Mortgage":
@@ -522,7 +523,7 @@ def render_key_insights(
     # 5-YEAR PAYOFF WINS
     # =========================================================================
     if winner == "5-Year Payoff":
-        st.success(f"### 🏆 5-Year Payoff Wins (+${margin:,.0f}) — {primary_reason}")
+        st.success(f"### 🏆 5-Year Payoff Wins (+{margin/1000:.0f}k) — {primary_reason}")
         
         col1, col2 = st.columns(2)
         with col1:
@@ -575,7 +576,7 @@ def render_key_insights(
     # 15-YEAR MORTGAGE WINS
     # =========================================================================
     elif winner == "15-Year Mortgage":
-        st.success(f"### 🏆 15-Year Mortgage Wins (+${margin:,.0f}) — {primary_reason}")
+        st.success(f"### 🏆 15-Year Mortgage Wins (+{margin/1000:.0f}k) — {primary_reason}")
         
         col1, col2 = st.columns(2)
         with col1:
@@ -618,7 +619,7 @@ def render_key_insights(
     # 30-YEAR MORTGAGE WINS
     # =========================================================================
     elif winner == "30-Year Mortgage":
-        st.success(f"### 🏆 30-Year Mortgage Wins (+${margin:,.0f}) — {primary_reason}")
+        st.success(f"### 🏆 30-Year Mortgage Wins (+{margin/1000:.0f}k) — {primary_reason}")
         
         col1, col2 = st.columns(2)
         with col1:
@@ -671,7 +672,7 @@ def render_key_insights(
     # RENT ONLY WINS
     # =========================================================================
     elif winner == "Rent Only":
-        st.warning(f"### 🏆 Rent Only Wins (+${margin:,.0f}) — {primary_reason}")
+        st.warning(f"### 🏆 Rent Only Wins (+{margin/1000:.0f}k) — {primary_reason}")
         
         col1, col2 = st.columns(2)
         with col1:
