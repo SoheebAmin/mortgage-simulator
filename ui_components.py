@@ -828,14 +828,18 @@ def render_capital_breakdown_table(scenarios: dict, final_home_value: float):
                 "Rent Paid": s["total_rent"]
             })
         else:
-            from config import DOWN_PAYMENT, CLOSING_COSTS, HIDDEN_COSTS
-            # Housing capital = down payment + closing + hidden costs over 30 years
-            # (Mortgage payments are tracked separately - principal went to equity, interest is "rent paid")
-            housing_capital = DOWN_PAYMENT + CLOSING_COSTS + (HIDDEN_COSTS * 12 * 30)
+            from config import DOWN_PAYMENT, CLOSING_COSTS, HIDDEN_COSTS, LOAN_AMOUNT
+            # Housing capital = ALL money spent on housing:
+            # - Down payment + closing costs (upfront)
+            # - Full loan amount (principal, which becomes equity)
+            # - Total interest paid (goes to bank, no equity)
+            # - Hidden costs over 30 years (property tax, insurance, repairs, HOA)
+            housing_capital = (DOWN_PAYMENT + CLOSING_COSTS + LOAN_AMOUNT + 
+                             s["total_interest"] + (HIDDEN_COSTS * 12 * 30))
             capital_data.append({
                 "Scenario": name,
                 "Total Capital Invested": s["total_invested"],  # Stock contributions only
-                "Housing Capital": housing_capital,  # Money spent on housing
+                "Housing Capital": housing_capital,  # All money spent on housing
                 "Final Investment Value": s["invested"],
                 "Investment Gain": s["invested"] - s["total_invested"],
                 "Home Equity": final_home_value,
