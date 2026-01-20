@@ -160,17 +160,23 @@ def render_sidebar() -> UserInputs:
     )
     
     # ==========================================================================
-    # HOUSING/INVESTMENT BUDGET
+    # HOUSING/INVESTMENT BUDGET (Annual)
     # ==========================================================================
     st.sidebar.subheader("💵 Housing/Investment Budget")
-    st.sidebar.caption(f"Min: ${MIN_BUDGET:,.0f}/mo (covers 15-yr mortgage + costs)")
     
-    s = SLIDER_DEFAULTS["monthly_budget"]
-    monthly_budget_base = st.sidebar.slider(
-        "Monthly Budget ($)",
-        min_value=s["min"], max_value=s["max"], value=s["default"], step=s["step"],
-        help=f"Total cash available for housing OR investment each month. Default ${DEFAULT_BUDGET:,.0f} is your 5-year aggressive payoff amount."
+    # Convert defaults to annual
+    min_annual = int(MIN_BUDGET * 12)  # ~$55,524/year
+    default_annual = int(DEFAULT_BUDGET * 12)  # ~$110,830/year
+    max_annual = 150_000
+    
+    st.sidebar.caption(f"Min: ${min_annual:,}/yr (covers 15-yr mortgage + costs)")
+    
+    annual_budget = st.sidebar.slider(
+        "Annual Budget ($)",
+        min_value=min_annual, max_value=max_annual, value=default_annual, step=1000,
+        help=f"Total cash available for housing OR investment per year. Default ${default_annual:,} is your 5-year aggressive payoff amount."
     )
+    monthly_budget_base = annual_budget / 12  # Convert to monthly for simulation
     
     s = SLIDER_DEFAULTS["budget_increase"]
     budget_increase = st.sidebar.slider(
@@ -180,19 +186,22 @@ def render_sidebar() -> UserInputs:
     )
     
     # ==========================================================================
-    # ADVANCED: POST-PAYOFF BUDGET
+    # ADVANCED: POST-PAYOFF BUDGET (Annual)
     # ==========================================================================
     with st.sidebar.expander("🔧 Advanced: Post-Payoff Budget"):
-        st.caption("After mortgage is paid off, use a different monthly budget")
+        st.caption("After mortgage is paid off, use a different annual budget")
         
-        post_payoff_budget = st.slider(
-            "Post-Payoff Monthly Budget ($)",
-            min_value=929,  # At least hidden costs
-            max_value=int(monthly_budget_base),
-            value=int(monthly_budget_base),  # Default: same as main budget
-            step=100,
-            help="Monthly budget available for investment after your mortgage is paid off. Hidden costs ($929/mo) are deducted first, rest goes to investment."
+        min_post_payoff_annual = int(929 * 12)  # ~$11,148/year for hidden costs
+        
+        post_payoff_annual = st.slider(
+            "Post-Payoff Annual Budget ($)",
+            min_value=min_post_payoff_annual,
+            max_value=max_annual,
+            value=annual_budget,  # Default: same as main budget
+            step=1000,
+            help="Annual budget available for investment after mortgage is paid off. Hidden costs (~$11k/yr) are deducted first, rest goes to investment."
         )
+        post_payoff_budget = post_payoff_annual / 12  # Convert to monthly for simulation
         
         post_payoff_budget_increase = st.slider(
             "Post-Payoff Budget Growth (%)",
