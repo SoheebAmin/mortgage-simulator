@@ -95,7 +95,8 @@ def render_scenario_card(
             "value_color": "#ffffff",
             "rank_text": "🏆 WINNER",
             "rank_color": "#fff9e6",
-            "detail_color": "#f0e6d2"
+            "detail_color": "#f0e6d2",
+            "medal": "🏆"
         },
         2: {
             "bg": "linear-gradient(135deg, #4a4a4a 0%, #8a8a8a 50%, #4a4a4a 100%)",
@@ -105,7 +106,8 @@ def render_scenario_card(
             "value_color": "#ffffff",
             "rank_text": f"🥈 2nd - {behind_display} behind",
             "rank_color": "#e8e8e8",
-            "detail_color": "#d0d0d0"
+            "detail_color": "#d0d0d0",
+            "medal": "🥈"
         },
         3: {
             # Bronze: True bronze/copper brown - distinct from gold (more orange) and red
@@ -116,7 +118,8 @@ def render_scenario_card(
             "value_color": "#ffffff",
             "rank_text": f"🥉 3rd - {behind_display} behind",
             "rank_color": "#ffe4c4",
-            "detail_color": "#deb887"
+            "detail_color": "#deb887",
+            "medal": "🥉"
         },
         4: {
             # Red: Darker, more maroon - clearly "loser" territory
@@ -127,7 +130,8 @@ def render_scenario_card(
             "value_color": "#ffffff",
             "rank_text": f"4th - {behind_display} behind",
             "rank_color": "#fca5a5",
-            "detail_color": "#f87171"
+            "detail_color": "#f87171",
+            "medal": ""
         }
     }
     
