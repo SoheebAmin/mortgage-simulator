@@ -225,7 +225,7 @@ def render_sidebar() -> UserInputs:
         
         post_payoff_budget_increase = st.slider(
             "Post-Payoff Budget Growth (%)",
-            min_value=0.0, max_value=10.0, value=0.0, step=0.5,
+            min_value=0.0, max_value=5.0, value=0.0, step=0.5,
             help="Annual growth rate for the post-payoff budget."
         )
     
