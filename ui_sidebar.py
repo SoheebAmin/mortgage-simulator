@@ -20,7 +20,8 @@ import random
 from dataclasses import dataclass, field
 from typing import Optional
 from config import (
-    SLIDER_DEFAULTS, MIN_BUDGET, DEFAULT_BUDGET, HISTORICAL_AVG, SP500_HISTORICAL
+    SLIDER_DEFAULTS, MIN_BUDGET, DEFAULT_BUDGET, HISTORICAL_AVG, SP500_HISTORICAL,
+    HIDDEN_COSTS
 )
 
 
@@ -203,7 +204,10 @@ def render_sidebar() -> UserInputs:
     with st.sidebar.expander("🔧 Advanced: Post-Payoff Budget"):
         st.caption("After mortgage is paid off, use a different annual budget")
         
-        min_post_payoff_annual = 12000  # ~$12k/year for remaining home costs (rounded)
+        annual_home_costs = int(HIDDEN_COSTS * 12)  # ~$11,150/year
+        min_post_payoff_annual = 12000  # Rounded up from ~$11,150
+        
+        st.caption(f"Min: ${min_post_payoff_annual:,}/yr (covers remaining home costs)")
         
         post_payoff_options = [f"${x:,}" for x in range(min_post_payoff_annual, max_annual + 1, 1000)]
         post_payoff_default = annual_budget_str  # Default: same as main budget
@@ -215,7 +219,8 @@ def render_sidebar() -> UserInputs:
             help="Annual budget available for investment after mortgage is paid off. Remaining home costs (~$11k/yr: taxes, insurance, repairs, HOA) are deducted first, rest goes to investment."
         )
         post_payoff_annual = int(post_payoff_annual_str.replace("$", "").replace(",", ""))
-        st.caption(f"= ${post_payoff_annual/12:,.0f}/month")
+        annual_to_stocks = post_payoff_annual - annual_home_costs
+        st.caption(f"= ${post_payoff_annual/12:,.0f}/month → **${annual_to_stocks:,}/yr into stocks**")
         post_payoff_budget = post_payoff_annual / 12  # Convert to monthly for simulation
         
         post_payoff_budget_increase = st.slider(
