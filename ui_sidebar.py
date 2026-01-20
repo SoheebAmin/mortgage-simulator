@@ -218,7 +218,6 @@ def render_sidebar() -> UserInputs:
         | Insurance | $200/mo |
         | Repairs | $200/mo |
         | HOA | $29/mo |
-        | **Hidden Costs** | **$929/mo** |
         """)
     
     # ==========================================================================

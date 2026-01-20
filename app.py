@@ -117,9 +117,10 @@ def main():
         with ctrl_cols[0]:
             metric_choice = st.radio(
                 "Metric:",
-                ["Net Worth", "Home Equity", "Stocks Value", "Total Cash Invested"],
+                ["Net Worth", "Home Equity", "Stocks Value", "Return %"],
                 horizontal=False,
-                label_visibility="collapsed"
+                label_visibility="collapsed",
+                help="Return % shows which scenario gave the best return on total money invested"
             )
         with ctrl_cols[1]:
             view_mode = st.radio(

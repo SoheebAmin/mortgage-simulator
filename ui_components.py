@@ -35,7 +35,8 @@ def render_scenario_card(
     metric_label: str,
     rank: int, 
     behind_amount: float = 0,
-    details: list = None
+    details: list = None,
+    is_percentage: bool = False
 ):
     """
     Render a scenario result card with the selected metric as main value.
@@ -47,6 +48,7 @@ def render_scenario_card(
         rank: 1-4 ranking position
         behind_amount: How much behind the winner (0 for winner)
         details: List of tuples [(label, value, color), ...] for additional details
+        is_percentage: If True, format main_value as percentage instead of dollars
     
     MODIFICATION GUIDE:
     - To change card styling: Modify the CSS in the markdown strings below
@@ -54,11 +56,19 @@ def render_scenario_card(
     """
     details = details or []
     
+    # Format main value
+    if is_percentage:
+        main_display = f"+{main_value:.1f}%" if main_value >= 0 else f"{main_value:.1f}%"
+        behind_display = f"{behind_amount:.1f}%" if behind_amount != 0 else ""
+    else:
+        main_display = f"${main_value:,.0f}"
+        behind_display = f"${behind_amount:,.0f}" if behind_amount != 0 else ""
+    
     # Build details HTML
     details_html = ""
     for label, value, color in details:
         if isinstance(value, (int, float)):
-            if "%" in label or label == "Return":
+            if "%" in label or label == "Return" or label == "Growth":
                 details_html += f'<div style="color: {color}; font-size: 12px;">{label}: {value:+.1f}%</div>'
             else:
                 details_html += f'<div style="color: {color}; font-size: 12px;">{label}: ${value:,.0f}</div>'
@@ -71,7 +81,7 @@ def render_scenario_card(
         <div style="background: linear-gradient(135deg, #1a472a 0%, #2d5a3d 100%); padding: 15px; border-radius: 12px; border: 2px solid #4ade80;">
             <div style="color: #4ade80; font-size: 12px; font-weight: 600; margin-bottom: 2px;">🏆 {name}</div>
             <div style="color: #6b7280; font-size: 10px; margin-bottom: 4px;">{metric_label}</div>
-            <div style="color: white; font-size: 28px; font-weight: 700; margin-bottom: 8px;">${main_value:,.0f}</div>
+            <div style="color: white; font-size: 28px; font-weight: 700; margin-bottom: 8px;">{main_display}</div>
             <div style="color: #4ade80; font-size: 13px; font-weight: 600; margin-bottom: 6px;">WINNER</div>
             {details_html}
         </div>
@@ -83,8 +93,8 @@ def render_scenario_card(
         <div style="background: #1f2937; padding: 15px; border-radius: 12px; border: 1px solid #374151;">
             <div style="color: #9ca3af; font-size: 12px; font-weight: 600; margin-bottom: 2px;">{name}</div>
             <div style="color: #6b7280; font-size: 10px; margin-bottom: 4px;">{metric_label}</div>
-            <div style="color: white; font-size: 28px; font-weight: 700; margin-bottom: 8px;">${main_value:,.0f}</div>
-            <div style="color: {rank_color}; font-size: 12px; font-weight: 500; margin-bottom: 6px;">{RANK_LABELS[rank]} → ${behind_amount:,.0f} behind</div>
+            <div style="color: white; font-size: 28px; font-weight: 700; margin-bottom: 8px;">{main_display}</div>
+            <div style="color: {rank_color}; font-size: 12px; font-weight: 500; margin-bottom: 6px;">{RANK_LABELS[rank]} → {behind_display} behind</div>
             {details_html}
         </div>
         """, unsafe_allow_html=True)
@@ -103,50 +113,7 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
     # Use the last row of the (possibly filtered) dataframe
     final_row = df.iloc[-1]
     
-    # Map metric choice to column names
-    metric_columns = {
-        "Net Worth": {
-            "30-Year Mortgage": "30-Year Mortgage",
-            "15-Year Mortgage": "15-Year Mortgage",
-            "5-Year Payoff": "5-Year Payoff",
-            "Rent Only": "Rent Only",
-        },
-        "Home Equity": {
-            "30-Year Mortgage": "30yr_equity",
-            "15-Year Mortgage": "15yr_equity",
-            "5-Year Payoff": "5yr_equity",
-            "Rent Only": None,  # No equity for renters
-        },
-        "Stocks Value": {
-            "30-Year Mortgage": "30yr_invested",
-            "15-Year Mortgage": "15yr_invested",
-            "5-Year Payoff": "5yr_invested",
-            "Rent Only": "rent_invested",
-        },
-        "Total Cash Invested": {
-            "30-Year Mortgage": "30yr_capital",
-            "15-Year Mortgage": "15yr_capital",
-            "5-Year Payoff": "5yr_capital",
-            "Rent Only": "rent_capital",
-        },
-    }
-    
-    # Get values for the selected metric
-    cols = metric_columns[metric_choice]
-    scenario_values = {}
-    for name, col in cols.items():
-        if col is None:
-            scenario_values[name] = 0  # Rent has no equity
-        else:
-            scenario_values[name] = final_row[col]
-    
-    # Calculate rankings based on selected metric
-    sorted_scenarios = sorted(scenario_values.items(), key=lambda x: x[1], reverse=True)
-    rankings = {name: rank + 1 for rank, (name, _) in enumerate(sorted_scenarios)}
-    winner = sorted_scenarios[0][0]
-    winner_value = sorted_scenarios[0][1]
-    
-    # Get all values we need for details
+    # Get all values we need first (for all metrics)
     all_values = {
         "30-Year Mortgage": {
             "net_worth": final_row["30-Year Mortgage"],
@@ -174,6 +141,37 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
         },
     }
     
+    # Calculate return % for each scenario
+    for name in all_values:
+        v = all_values[name]
+        v["return_pct"] = ((v["net_worth"] - v["capital"]) / v["capital"]) * 100 if v["capital"] > 0 else 0
+        v["growth"] = v["net_worth"] - v["capital"]
+    
+    # Get values for the selected metric
+    scenario_values = {}
+    is_percentage_metric = False
+    
+    if metric_choice == "Net Worth":
+        for name in all_values:
+            scenario_values[name] = all_values[name]["net_worth"]
+    elif metric_choice == "Home Equity":
+        for name in all_values:
+            scenario_values[name] = all_values[name]["equity"]
+    elif metric_choice == "Stocks Value":
+        for name in all_values:
+            scenario_values[name] = all_values[name]["stocks"]
+    elif metric_choice == "Return %" or metric_choice == "Total Cash Invested":
+        # For this metric, rank by return % (best ROI wins)
+        is_percentage_metric = True
+        for name in all_values:
+            scenario_values[name] = all_values[name]["return_pct"]
+    
+    # Calculate rankings
+    sorted_scenarios = sorted(scenario_values.items(), key=lambda x: x[1], reverse=True)
+    rankings = {name: rank + 1 for rank, (name, _) in enumerate(sorted_scenarios)}
+    winner = sorted_scenarios[0][0]
+    winner_value = sorted_scenarios[0][1]
+    
     def build_details(name: str, metric: str) -> list:
         """Build relevant detail lines based on selected metric."""
         v = all_values[name]
@@ -200,51 +198,58 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
                 gain = v["stocks"] - v["capital"]
             details.append(("Net Worth", v["net_worth"], "#60a5fa"))
         
-        elif metric == "Total Cash Invested":
-            # Show net worth and return
-            details.append(("Net Worth", v["net_worth"], "#9ca3af"))
-            return_pct = ((v["net_worth"] - v["capital"]) / v["capital"]) * 100 if v["capital"] > 0 else 0
-            details.append(("Return", return_pct, "#4ade80" if return_pct > 0 else "#ef4444"))
+        elif metric == "Total Cash Invested" or metric == "Return %":
+            # Show capital invested, net worth, and growth
+            details.append(("Capital In", v["capital"], "#9ca3af"))
+            details.append(("Net Worth", v["net_worth"], "#60a5fa"))
+            details.append(("Growth", v["growth"], "#4ade80" if v["growth"] > 0 else "#ef4444"))
         
         return details
     
     col1, col2, col3, col4 = st.columns(4)
     
+    # Display label for the metric
+    display_label = metric_choice
+    
     with col1:
         render_scenario_card(
             "30-Year Mortgage",
             scenario_values["30-Year Mortgage"],
-            metric_choice,
+            display_label,
             rankings["30-Year Mortgage"],
             winner_value - scenario_values["30-Year Mortgage"],
-            build_details("30-Year Mortgage", metric_choice)
+            build_details("30-Year Mortgage", metric_choice),
+            is_percentage=is_percentage_metric
         )
     with col2:
         render_scenario_card(
             "15-Year Mortgage",
             scenario_values["15-Year Mortgage"],
-            metric_choice,
+            display_label,
             rankings["15-Year Mortgage"],
             winner_value - scenario_values["15-Year Mortgage"],
-            build_details("15-Year Mortgage", metric_choice)
+            build_details("15-Year Mortgage", metric_choice),
+            is_percentage=is_percentage_metric
         )
     with col3:
         render_scenario_card(
             "5-Year Payoff",
             scenario_values["5-Year Payoff"],
-            metric_choice,
+            display_label,
             rankings["5-Year Payoff"],
             winner_value - scenario_values["5-Year Payoff"],
-            build_details("5-Year Payoff", metric_choice)
+            build_details("5-Year Payoff", metric_choice),
+            is_percentage=is_percentage_metric
         )
     with col4:
         render_scenario_card(
             "Rent Only",
             scenario_values["Rent Only"],
-            metric_choice,
+            display_label,
             rankings["Rent Only"],
             winner_value - scenario_values["Rent Only"],
-            build_details("Rent Only", metric_choice)
+            build_details("Rent Only", metric_choice),
+            is_percentage=is_percentage_metric
         )
 
 
