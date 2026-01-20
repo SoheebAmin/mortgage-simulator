@@ -16,14 +16,14 @@ This file contains NO logic - only configuration values.
 """
 
 # =============================================================================
-# PROPERTY DETAILS (Your actual house - 6169 Arbor Green Dr, Oakville, MO 63129)
+# PROPERTY DETAILS
 # =============================================================================
 HOME_VALUE_START = 500_000
 DOWN_PAYMENT = 75_000
 CLOSING_COSTS = 7_000
 LOAN_AMOUNT = 424_500  # HOME_VALUE_START - DOWN_PAYMENT
 
-PROPERTY_ADDRESS = "6169 Arbor Green Dr, Oakville, MO 63129"
+PROPERTY_ADDRESS = "Sample Property, St. Louis Metro Area"
 PURCHASE_DATE = "May 2025"
 
 # =============================================================================
@@ -45,7 +45,7 @@ PMT_5YR = LOAN_AMOUNT * (_monthly_rate * _factor) / (_factor - 1)  # ~$8,306.67/
 # =============================================================================
 # REMAINING HOME COSTS (Monthly amounts - taxes, insurance, repairs, HOA)
 # =============================================================================
-PROP_TAX = 500        # ~$6,000/year actual for 63129
+PROP_TAX = 500        # ~$6,000/year for St. Louis metro area
 INSURANCE = 200       # $2,400/year homeowner's insurance
 REPAIRS = 200         # $2,400/year maintenance/repairs estimate
 HOA = 29.17           # $350/year HOA dues

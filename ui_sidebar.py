@@ -129,16 +129,21 @@ def render_sidebar() -> UserInputs:
         help="""
         **Flat mode:** This exact rate applies every year.
         
-        **Historical modes:** Scales all historical returns proportionally so their average equals this value. 
-        Example: If set to 8% (vs historical 10.4%), all returns are multiplied by 0.77x.
+        **Historical modes:** Shifts all historical returns to average this value.
+        Example: If set to -5% (vs historical 10.4%), all years are reduced by 15.4%.
         """
     )
+    
+    # Show shift info for historical modes
+    if market_mode != "Flat Assumption":
+        shift = market_return - HISTORICAL_AVG
+        st.sidebar.caption(f"Shift: {shift:+.1f}% applied to each historical year")
     
     s = SLIDER_DEFAULTS["home_appreciation"]
     home_appreciation = st.sidebar.slider(
         "Annual Home Appreciation (%)",
         min_value=s["min"], max_value=s["max"], value=s["default"], step=s["step"],
-        help="Oakville, MO historical average is ~3.8%"
+        help="St. Louis metro historical average is ~3.8%"
     )
     
     # ==========================================================================
@@ -153,7 +158,7 @@ def render_sidebar() -> UserInputs:
         "Initial Monthly Rent",
         options=rent_options,
         value=rent_default,
-        help="Market rate for a 4BR ~3,800 sq ft in Oakville, MO"
+        help="Market rate for a comparable 4BR home in St. Louis metro"
     )
     initial_rent = int(initial_rent_str.replace("$", "").replace(",", ""))
     
