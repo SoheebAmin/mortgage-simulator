@@ -497,17 +497,26 @@ def render_key_insights(
         market_mode_impact = "Random shuffling means timing is unpredictable - results vary each shuffle. Early payoff scenarios benefit from reduced sequence-of-returns risk."
         market_mode_short = "Random"
     
-    st.markdown("## 🔑 Key Insights")
+    st.markdown("## Key Insights")
     
-    # Helper to format dollars cleanly
-    def fmt_dollars(amount):
-        """Format dollar amounts with $ and commas, using k for thousands over 100k"""
+    # Helper to format dollars cleanly (no $ to avoid LaTeX issues in headers)
+    def fmt_dollars(amount, use_dollar=True):
+        """Format dollar amounts with commas, using k for thousands over 100k"""
+        prefix = "$" if use_dollar else ""
         if abs(amount) >= 100000:
-            return f"${amount/1000:,.0f}k"
+            return f"{prefix}{amount/1000:,.0f}k"
         else:
-            return f"${amount:,.0f}"
+            return f"{prefix}{amount:,.0f}"
     
-    # Determine primary reason for win (short version for header)
+    # For headers, avoid $ signs which trigger LaTeX
+    def fmt_header(amount):
+        """Format for headers without $ to avoid LaTeX"""
+        if abs(amount) >= 100000:
+            return f"{amount/1000:,.0f}k"
+        else:
+            return f"{amount:,.0f}"
+    
+    # Determine primary reason for win (short version for header - no special chars)
     def get_primary_reason(winner_name):
         if winner_name == "5-Year Payoff":
             if negative_market:
@@ -515,13 +524,13 @@ def render_key_insights(
             elif low_market:
                 return f"interest savings beat market at {market_return}% returns"
             elif high_post_payoff:
-                return f"high post-payoff investing ({fmt_dollars(post_payoff_annual)}/yr)"
+                return f"high post payoff investing ({fmt_header(post_payoff_annual)}/yr)"
             else:
-                return f"25 years of post-payoff investing"
+                return f"25 years of post payoff investing"
         elif winner_name == "15-Year Mortgage":
             if negative_market:
-                return f"less market exposure + lower rate ({RATE_15YR*100:.1f}%)"
-            return f"balance of early investing + lower {RATE_15YR*100:.1f}% rate"
+                return f"less market exposure plus lower rate ({RATE_15YR*100:.1f}%)"
+            return f"balance of early investing plus lower {RATE_15YR*100:.1f}% rate"
         elif winner_name == "30-Year Mortgage":
             if negative_market:
                 return f"minimizing cash into declining market"
@@ -543,13 +552,13 @@ def render_key_insights(
             warning_parts.append(f"market decline ({market_return}%/yr)")
         if negative_appreciation:
             warning_parts.append(f"home value decline ({home_appreciation*100:.1f}%/yr)")
-        st.error(f"⚠️ **Depression Scenario Active:** {' and '.join(warning_parts)}. This simulates worst-case economic conditions.")
+        st.error(f"**Depression Scenario Active:** {' and '.join(warning_parts)}. This simulates worst-case economic conditions.")
     
     # =========================================================================
     # 5-YEAR PAYOFF WINS
     # =========================================================================
     if winner == "5-Year Payoff":
-        st.success(f"### 🏆 5-Year Payoff Wins (+{fmt_dollars(margin)}) — {primary_reason}")
+        st.success(f"### 5-Year Payoff Wins (+{fmt_header(margin)}) — {primary_reason}")
         
         col1, col2 = st.columns(2)
         with col1:
@@ -610,7 +619,7 @@ def render_key_insights(
     # 15-YEAR MORTGAGE WINS
     # =========================================================================
     elif winner == "15-Year Mortgage":
-        st.success(f"### 🏆 15-Year Mortgage Wins (+{fmt_dollars(margin)}) — {primary_reason}")
+        st.success(f"### 15-Year Mortgage Wins (+{fmt_header(margin)}) — {primary_reason}")
         
         col1, col2 = st.columns(2)
         with col1:
@@ -655,7 +664,7 @@ def render_key_insights(
     # 30-YEAR MORTGAGE WINS
     # =========================================================================
     elif winner == "30-Year Mortgage":
-        st.success(f"### 🏆 30-Year Mortgage Wins (+{fmt_dollars(margin)}) — {primary_reason}")
+        st.success(f"### 30-Year Mortgage Wins (+{fmt_header(margin)}) — {primary_reason}")
         
         col1, col2 = st.columns(2)
         with col1:
@@ -707,7 +716,7 @@ def render_key_insights(
     # RENT ONLY WINS
     # =========================================================================
     elif winner == "Rent Only":
-        st.warning(f"### 🏆 Rent Only Wins (+{fmt_dollars(margin)}) — {primary_reason}")
+        st.warning(f"### Rent Only Wins (+{fmt_header(margin)}) — {primary_reason}")
         
         col1, col2 = st.columns(2)
         with col1:
@@ -761,7 +770,7 @@ def render_key_insights(
     # =========================================================================
     # SETTINGS SUMMARY
     # =========================================================================
-    with st.expander("📊 Current Settings Summary"):
+    with st.expander("Current Settings Summary"):
         st.caption(f"Growth Mode Impact: {market_mode_impact}")
         col1, col2, col3 = st.columns(3)
         with col1:
@@ -857,7 +866,7 @@ def render_monte_carlo_results(win_percentages: dict, view_end_year: int):
         view_end_year: The year being compared
     """
     st.markdown("---")
-    st.markdown(f"### 🎲 Monte Carlo Analysis (Year {2025 + view_end_year})")
+    st.markdown(f"### Monte Carlo Analysis (Year {2025 + view_end_year})")
     st.caption(f"Based on {win_percentages.get('total_simulations', 0):,} random shuffles of historical S&P 500 returns (1995-2024)")
     
     # Sort by win percentage
@@ -914,7 +923,7 @@ def render_historical_mapping_table(market_mode: str, market_return: float, hist
         shuffled_returns: For Historical Random mode - dict mapping sim_year to return percentage
     """
     if market_mode == "Historical Mapping":
-        with st.expander("📈 Historical S&P 500 Mapping (1995-2024 → 2026-2055)"):
+        with st.expander("Historical S&P 500 Mapping (1995-2024 to 2026-2055)"):
             st.markdown(f"**Scaling Factor:** {historical_scale:.2f}x (to achieve {market_return}% average)")
             
             mapping_data = []
@@ -933,7 +942,7 @@ def render_historical_mapping_table(market_mode: str, market_return: float, hist
             st.dataframe(mapping_df, use_container_width=True, hide_index=True, height=300)
     
     elif market_mode == "Historical Random" and shuffled_returns:
-        with st.expander("🔀 Shuffled Historical Returns (Random Sequence)"):
+        with st.expander("Shuffled Historical Returns (Random Sequence)"):
             st.markdown(f"**Scaling Factor:** {historical_scale:.2f}x (to achieve {market_return}% average)")
             st.caption("Click 🔀 in sidebar to shuffle again and see different outcomes!")
             
@@ -953,5 +962,5 @@ def render_historical_mapping_table(market_mode: str, market_return: float, hist
 
 def render_header():
     """Render the main page header with property info."""
-    st.title("🏠 Mortgage vs Investment Calculator")
+    st.title("Mortgage vs Investment Calculator")
     st.markdown(f"**Your House**: {PROPERTY_ADDRESS} | **Purchased**: {PURCHASE_DATE} | **Price**: ${HOME_VALUE_START:,}")

@@ -75,7 +75,7 @@ def render_sidebar() -> UserInputs:
     - To add a new section: Create a new st.sidebar.subheader() block
     """
     
-    st.sidebar.header("📊 Adjust Assumptions")
+    st.sidebar.header("Adjust Assumptions")
     
     # ==========================================================================
     # INVESTMENT & APPRECIATION
@@ -281,7 +281,7 @@ def render_sidebar() -> UserInputs:
     # ==========================================================================
     # FIXED PARAMETERS (Reference Only - Not Adjustable)
     # ==========================================================================
-    with st.sidebar.expander("📌 Fixed Parameters"):
+    with st.sidebar.expander("Fixed Parameters"):
         st.markdown("""
         | Parameter | Value |
         |-----------|-------|

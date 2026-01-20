@@ -182,14 +182,14 @@ def build_main_comparison_chart(
     return fig
 
 
-def build_capital_vs_value_chart(capital_df: pd.DataFrame, value_type: str = "📊 Net Worth (Stocks + Equity)") -> go.Figure:
+def build_capital_vs_value_chart(capital_df: pd.DataFrame, value_type: str = "Net Worth (Stocks + Equity)") -> go.Figure:
     """
     Build bar chart comparing capital invested vs final value.
     Shows how much money was put in vs what it grew to.
     
     Args:
         capital_df: DataFrame with columns: Scenario, Total Capital Invested, Final Investment Value, Home Equity
-        value_type: What to show - "📊 Net Worth (Stocks + Equity)", "📈 Stocks Only", or "🏠 Home Equity Only"
+        value_type: What to show - "Net Worth (Stocks + Equity)", "Stocks Only", or "Home Equity Only"
     
     Returns:
         Plotly Figure object
@@ -207,21 +207,21 @@ def build_capital_vs_value_chart(capital_df: pd.DataFrame, value_type: str = "�
     if "Stocks Only" in value_type:
         final_value = stocks
         capital_in = stock_capital  # Only stock contributions
-        value_label = "📈 Final Stocks Value"
+        value_label = "Final Stocks Value"
         capital_label = "💵 Stock Capital"
         bar_color = '#10b981'  # Green
         hover_text = "Stock Portfolio"
     elif "Home Equity" in value_type:
         final_value = equity
         capital_in = housing_capital  # Only housing costs
-        value_label = "🏠 Home Equity"
+        value_label = "Home Equity"
         capital_label = "💵 Housing Capital"
         bar_color = '#3b82f6'  # Blue
         hover_text = "Home Equity"
     else:  # Net Worth (Stocks + Equity)
         final_value = [s + e for s, e in zip(stocks, equity)]
         capital_in = [sc + hc for sc, hc in zip(stock_capital, housing_capital)]  # Total capital
-        value_label = "📊 Net Worth"
+        value_label = "Net Worth"
         capital_label = "💵 Total Capital"
         bar_color = '#8b5cf6'  # Purple
         hover_text = "Net Worth (Stocks + Equity)"

@@ -108,13 +108,13 @@ def main():
     # SECTION 1: Main Comparison Chart
     # --------------------------------------------------------------------------
     year_range_text = f"Year {inputs.view_start_year} to Year {inputs.view_end_year}" if inputs.view_start_year > 0 or inputs.view_end_year < 30 else "30 Years"
-    st.markdown(f"## 📈 Comparison Over {year_range_text}")
+    st.markdown(f"## Comparison Over {year_range_text}")
     
     # Chart controls
     col_left, col_right = st.columns([1, 1])
     
     with col_left:
-        st.markdown("##### 📊 Metric & View")
+        st.markdown("##### Metric & View")
         ctrl_cols = st.columns([2, 1])
         with ctrl_cols[0]:
             metric_choice = st.radio(
@@ -141,7 +141,7 @@ def main():
             )
     
     with col_right:
-        st.markdown("##### 📈 Scenarios")
+        st.markdown("##### Scenarios")
         # Tighter columns with gap spec (order matches cards: 5-Yr, 15-Yr, 30-Yr, Rent)
         sc_cols = st.columns([1, 1, 1, 1, 2], gap="small")
         show_5yr = sc_cols[0].checkbox("5-Yr", value=True)
@@ -190,7 +190,7 @@ def main():
     if view_mode == "Total":
         render_winner_cards(df, scenarios, inputs.view_start_year, inputs.view_end_year, metric_choice, monte_carlo_results)
     else:
-        st.caption("📊 *Winner cards show cumulative totals - switch to 'Total' view to see rankings*")
+        st.caption("*Winner cards show cumulative totals - switch to 'Total' view to see rankings*")
     
     # --------------------------------------------------------------------------
     # SECTION 3: Capital Invested vs Final Value
@@ -201,7 +201,7 @@ def main():
     # Toggle for what to show in the chart
     value_type = st.radio(
         "Show Final Value As:",
-        ["📊 Net Worth (Stocks + Equity)", "📈 Stocks Only", "🏠 Home Equity Only"],
+        ["Net Worth (Stocks + Equity)", "Stocks Only", "Home Equity Only"],
         horizontal=True,
         help="Choose what 'Final Value' represents in the chart"
     )
