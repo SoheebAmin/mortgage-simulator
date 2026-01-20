@@ -207,13 +207,12 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
         v["return_pct"] = ((v["net_worth"] - v["capital"]) / v["capital"]) * 100 if v["capital"] > 0 else 0
         v["growth"] = v["net_worth"] - v["capital"]
     
-    # Calculate housing cost (what you paid for the house, excluding investment)
-    # For homeowners: down payment + closing costs + interest paid + hidden costs
+    # Calculate housing cost (what you PAID for the house itself)
+    # For homeowners: down payment + closing costs + interest paid (NOT hidden costs - those are maintenance)
     # For renter: total rent paid (but they have $0 equity)
-    total_hidden_costs = HIDDEN_COSTS * view_end_year * 12
-    all_values["30-Year Mortgage"]["housing_cost"] = DOWN_PAYMENT + CLOSING_COSTS + scenarios["30-Year Mortgage"]["total_interest"] + total_hidden_costs
-    all_values["15-Year Mortgage"]["housing_cost"] = DOWN_PAYMENT + CLOSING_COSTS + scenarios["15-Year Mortgage"]["total_interest"] + total_hidden_costs
-    all_values["5-Year Payoff"]["housing_cost"] = DOWN_PAYMENT + CLOSING_COSTS + scenarios["5-Year Payoff"]["total_interest"] + total_hidden_costs
+    all_values["30-Year Mortgage"]["housing_cost"] = DOWN_PAYMENT + CLOSING_COSTS + scenarios["30-Year Mortgage"]["total_interest"]
+    all_values["15-Year Mortgage"]["housing_cost"] = DOWN_PAYMENT + CLOSING_COSTS + scenarios["15-Year Mortgage"]["total_interest"]
+    all_values["5-Year Payoff"]["housing_cost"] = DOWN_PAYMENT + CLOSING_COSTS + scenarios["5-Year Payoff"]["total_interest"]
     all_values["Rent Only"]["housing_cost"] = scenarios["Rent Only"]["total_rent"]  # Just rent, no equity
     
     # Get values for the selected metric
@@ -271,31 +270,29 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
         v = all_values[name]
         details = []
         
+        # Use bright, visible colors for all detail text
         if metric == "Net Worth":
             # Show equity, stocks, and return %
             if name != "Rent Only":
-                details.append(("Equity", v["equity"], "#9ca3af"))
-            details.append(("Stocks", v["stocks"], "#60a5fa"))
+                details.append(("Equity", v["equity"], "#e0e0e0"))
+            details.append(("Stocks", v["stocks"], "#93c5fd"))
             return_pct = ((v["net_worth"] - v["capital"]) / v["capital"]) * 100 if v["capital"] > 0 else 0
-            details.append(("Return", return_pct, "#4ade80" if return_pct > 0 else "#ef4444"))
+            details.append(("Return", return_pct, "#86efac" if return_pct > 0 else "#fca5a5"))
         
         elif metric == "Home Equity":
             # Show cost of house (winner = lowest cost), then net worth
-            details.append(("Cost of House", v["housing_cost"], "#ef4444" if name != "Rent Only" else "#9ca3af"))
-            details.append(("Net Worth", v["net_worth"], "#60a5fa"))
+            details.append(("Cost of House", v["housing_cost"], "#fca5a5"))  # Light red - cost is "bad"
+            details.append(("Net Worth", v["net_worth"], "#93c5fd"))
         
         elif metric == "Stocks Value":
-            # Show capital invested, gain
-            details.append(("Capital In", v["capital"], "#9ca3af"))
-            gain = v["stocks"] - (v["capital"] - (HIDDEN_COSTS * view_end_year * 12) - DOWN_PAYMENT - CLOSING_COSTS if name != "Rent Only" else v["capital"])
-            if name == "Rent Only":
-                gain = v["stocks"] - v["capital"]
-            details.append(("Net Worth", v["net_worth"], "#60a5fa"))
+            # Show capital invested, net worth
+            details.append(("Capital In", v["capital"], "#e0e0e0"))
+            details.append(("Net Worth", v["net_worth"], "#93c5fd"))
         
         elif metric == "Total Cash Invested":
             # Show ROI % first (winner criteria), then net worth
-            details.append(("Return", v["return_pct"], "#4ade80" if v["return_pct"] > 0 else "#ef4444"))
-            details.append(("Net Worth", v["net_worth"], "#60a5fa"))
+            details.append(("Return", v["return_pct"], "#86efac" if v["return_pct"] > 0 else "#fca5a5"))
+            details.append(("Net Worth", v["net_worth"], "#93c5fd"))
         
         return details
     
