@@ -177,7 +177,7 @@ def main():
         )
     
     if view_mode == "Total":
-        render_winner_cards(df, scenarios, inputs.view_end_year, metric_choice, monte_carlo_results)
+        render_winner_cards(df, scenarios, inputs.view_start_year, inputs.view_end_year, metric_choice, monte_carlo_results)
     else:
         st.caption("📊 *Winner cards show cumulative totals - switch to 'Total' view to see rankings*")
     

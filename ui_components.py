@@ -19,7 +19,7 @@ import pandas as pd
 from config import (
     DOWN_PAYMENT, CLOSING_COSTS, HIDDEN_COSTS, MONTHS,
     RATE_15YR, SP500_HISTORICAL, HOME_VALUE_START,
-    PROPERTY_ADDRESS, PURCHASE_DATE, SCENARIO_COLORS
+    PROPERTY_ADDRESS, PURCHASE_DATE, SCENARIO_COLORS, START_YEAR
 )
 
 
@@ -149,57 +149,103 @@ def render_scenario_card(
     """, unsafe_allow_html=True)
 
 
-def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 30, metric_choice: str = "Net Worth", monte_carlo_results: dict = None):
+def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_start_year: int = 0, view_end_year: int = 30, metric_choice: str = "Net Worth", monte_carlo_results: dict = None):
     """
     Render all four scenario cards in columns with rankings based on selected metric.
     
     Args:
-        df: Simulation results DataFrame (filtered to view range)
+        df: Simulation results DataFrame (full simulation data)
         scenarios: Final scenario state dict from simulation
+        view_start_year: The start year of the view range (0-30)
         view_end_year: The end year of the view range (0-30)
         metric_choice: Which metric to rank by ("Net Worth", "Home Equity", "Stocks Value", "Total Cash Invested")
         monte_carlo_results: Optional dict with win percentages from Monte Carlo simulation
-    """
-    # Use the last row of the (possibly filtered) dataframe
-    final_row = df.iloc[-1]
     
-    # Get all values we need first (for all metrics)
-    # CAPITAL CALCULATION:
-    # - For homeowners: stocks invested + down payment + closing costs + hidden costs
-    #   (mortgage payments come from budget, not "extra" capital)
-    # - For renter: stocks invested + rent paid (rent is "lost" money like interest)
-    #   This makes ROI comparison fair - both count ALL money spent
+    When view_start_year > 0, we show GAINS during that period only (end - start values).
+    """
+    # Convert relative years (0-30) to actual years (2025-2055)
+    actual_start_year = START_YEAR + view_start_year
+    actual_end_year = START_YEAR + view_end_year
+    
+    # Get rows at start and end of view range
+    if 'Year' in df.columns:
+        end_matches = df[df['Year'] == actual_end_year]
+        end_row = end_matches.iloc[-1] if len(end_matches) > 0 else df.iloc[-1]
+    else:
+        end_row = df.iloc[-1]
+    
+    # For start row, if view_start_year is 0, we use zeros (or actual year 0 values)
+    if view_start_year > 0 and 'Year' in df.columns:
+        start_matches = df[df['Year'] == actual_start_year]
+        if len(start_matches) > 0:
+            start_row = start_matches.iloc[-1]
+        else:
+            start_row = df.iloc[min(view_start_year, len(df)-1)]
+    else:
+        start_row = None  # Will use zeros for deltas (full range from start)
     
     # Get total rent paid from scenarios dict
     total_rent_paid = scenarios["Rent Only"]["total_rent"] if "Rent Only" in scenarios else 0
     
-    all_values = {
-        "30-Year Mortgage": {
-            "net_worth": final_row["30-Year Mortgage"],
-            "equity": final_row["30yr_equity"],
-            "stocks": final_row["30yr_invested"],
-            "capital": final_row["30yr_capital"] + DOWN_PAYMENT + CLOSING_COSTS + (HIDDEN_COSTS * view_end_year * 12),
-        },
-        "15-Year Mortgage": {
-            "net_worth": final_row["15-Year Mortgage"],
-            "equity": final_row["15yr_equity"],
-            "stocks": final_row["15yr_invested"],
-            "capital": final_row["15yr_capital"] + DOWN_PAYMENT + CLOSING_COSTS + (HIDDEN_COSTS * view_end_year * 12),
-        },
-        "5-Year Payoff": {
-            "net_worth": final_row["5-Year Payoff"],
-            "equity": final_row["5yr_equity"],
-            "stocks": final_row["5yr_invested"],
-            "capital": final_row["5yr_capital"] + DOWN_PAYMENT + CLOSING_COSTS + (HIDDEN_COSTS * view_end_year * 12),
-        },
-        "Rent Only": {
-            "net_worth": final_row["Rent Only"],
-            "equity": 0,
-            "stocks": final_row["rent_invested"],
-            # Include rent paid as "capital" - it's lost money like mortgage interest
-            "capital": final_row["rent_capital"] + total_rent_paid,
-        },
-    }
+    # Calculate values - when start_row exists, show GAIN during period (end - start)
+    if start_row is not None:
+        # Calculate gains during the selected period
+        years_in_range = view_end_year - view_start_year
+        
+        all_values = {
+            "30-Year Mortgage": {
+                "net_worth": end_row["30-Year Mortgage"] - start_row["30-Year Mortgage"],
+                "equity": end_row["30yr_equity"] - start_row["30yr_equity"],
+                "stocks": end_row["30yr_invested"] - start_row["30yr_invested"],
+                "capital": (end_row["30yr_capital"] - start_row["30yr_capital"]) + (HIDDEN_COSTS * years_in_range * 12),
+            },
+            "15-Year Mortgage": {
+                "net_worth": end_row["15-Year Mortgage"] - start_row["15-Year Mortgage"],
+                "equity": end_row["15yr_equity"] - start_row["15yr_equity"],
+                "stocks": end_row["15yr_invested"] - start_row["15yr_invested"],
+                "capital": (end_row["15yr_capital"] - start_row["15yr_capital"]) + (HIDDEN_COSTS * years_in_range * 12),
+            },
+            "5-Year Payoff": {
+                "net_worth": end_row["5-Year Payoff"] - start_row["5-Year Payoff"],
+                "equity": end_row["5yr_equity"] - start_row["5yr_equity"],
+                "stocks": end_row["5yr_invested"] - start_row["5yr_invested"],
+                "capital": (end_row["5yr_capital"] - start_row["5yr_capital"]) + (HIDDEN_COSTS * years_in_range * 12),
+            },
+            "Rent Only": {
+                "net_worth": end_row["Rent Only"] - start_row["Rent Only"],
+                "equity": 0,
+                "stocks": end_row["rent_invested"] - start_row["rent_invested"],
+                "capital": (end_row["rent_capital"] - start_row["rent_capital"]) + (end_row.get("rent_cumulative_rent", 0) - start_row.get("rent_cumulative_rent", 0)) if "rent_cumulative_rent" in end_row else (end_row["rent_capital"] - start_row["rent_capital"]),
+            },
+        }
+    else:
+        # Full range from year 0 - use original logic
+        all_values = {
+            "30-Year Mortgage": {
+                "net_worth": end_row["30-Year Mortgage"],
+                "equity": end_row["30yr_equity"],
+                "stocks": end_row["30yr_invested"],
+                "capital": end_row["30yr_capital"] + DOWN_PAYMENT + CLOSING_COSTS + (HIDDEN_COSTS * view_end_year * 12),
+            },
+            "15-Year Mortgage": {
+                "net_worth": end_row["15-Year Mortgage"],
+                "equity": end_row["15yr_equity"],
+                "stocks": end_row["15yr_invested"],
+                "capital": end_row["15yr_capital"] + DOWN_PAYMENT + CLOSING_COSTS + (HIDDEN_COSTS * view_end_year * 12),
+            },
+            "5-Year Payoff": {
+                "net_worth": end_row["5-Year Payoff"],
+                "equity": end_row["5yr_equity"],
+                "stocks": end_row["5yr_invested"],
+                "capital": end_row["5yr_capital"] + DOWN_PAYMENT + CLOSING_COSTS + (HIDDEN_COSTS * view_end_year * 12),
+            },
+            "Rent Only": {
+                "net_worth": end_row["Rent Only"],
+                "equity": 0,
+                "stocks": end_row["rent_invested"],
+                "capital": end_row["rent_capital"] + total_rent_paid,
+            },
+        }
     
     # Calculate return % and housing cost for each scenario
     for name in all_values:
