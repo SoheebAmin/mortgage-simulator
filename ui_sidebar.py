@@ -37,6 +37,10 @@ class UserInputs:
     historical_scale: float       # Scale factor for historical mapping
     shuffled_returns: Optional[dict] = None  # For Historical Random mode: {sim_year: return_pct}
     
+    # View range (which years to display/compare)
+    view_start_year: int = 0      # 0 = Year 0 (2025), 1 = Year 1 (2026), etc.
+    view_end_year: int = 30       # 30 = Year 30 (2055)
+    
     # Home appreciation
     home_appreciation: float = 0.0      # Annual percentage (e.g., 3.8)
     annual_home_appreciation: float = 0.0  # As decimal
@@ -171,6 +175,31 @@ def render_sidebar() -> UserInputs:
     )
     
     # ==========================================================================
+    # VIEW RANGE (which years to compare)
+    # ==========================================================================
+    st.sidebar.subheader("📅 View Range")
+    
+    view_range = st.sidebar.slider(
+        "Compare Years",
+        min_value=0, max_value=30, value=(0, 30), step=1,
+        help="""
+        **Select the year range to compare.**
+        
+        This filters which years are shown in charts and determines the "winner" calculation.
+        
+        - Year 0 = Purchase date (2025)
+        - Year 30 = End of simulation (2055)
+        
+        Example: Set to 5-15 to compare scenarios from Year 5 to Year 15 only.
+        The simulation still runs all 30 years - this just changes the view.
+        """
+    )
+    view_start_year, view_end_year = view_range
+    
+    # Show actual calendar years
+    st.sidebar.caption(f"Viewing: {2025 + view_start_year} → {2025 + view_end_year}")
+    
+    # ==========================================================================
     # CONVERT TO DECIMALS AND CALCULATE DERIVED VALUES
     # ==========================================================================
     annual_invest_return = market_return / 100
@@ -185,6 +214,8 @@ def render_sidebar() -> UserInputs:
         annual_invest_return=annual_invest_return,
         historical_scale=historical_scale,
         shuffled_returns=shuffled_returns,
+        view_start_year=view_start_year,
+        view_end_year=view_end_year,
         home_appreciation=home_appreciation,
         annual_home_appreciation=annual_home_appreciation,
         initial_rent=initial_rent,

@@ -71,15 +71,19 @@ def render_scenario_card(name: str, net_worth: float, capital_invested: float, r
         """, unsafe_allow_html=True)
 
 
-def render_winner_cards(df: pd.DataFrame, scenarios: dict):
+def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 30):
     """
     Render all four scenario cards in columns with rankings.
     
     Args:
-        df: Simulation results DataFrame
+        df: Simulation results DataFrame (filtered to view range)
         scenarios: Final scenario state dict from simulation
+        view_end_year: The end year of the view range (0-30)
     """
+    # Use the last row of the (possibly filtered) dataframe
     final_row = df.iloc[-1]
+    view_year = final_row["Year"]
+    
     scenario_values = {
         "30-Year Mortgage": final_row["30-Year Mortgage"],
         "15-Year Mortgage": final_row["15-Year Mortgage"],
@@ -94,11 +98,11 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict):
     sorted_scenarios = sorted(scenario_values.items(), key=lambda x: x[1], reverse=True)
     rankings = {name: rank + 1 for rank, (name, _) in enumerate(sorted_scenarios)}
     
-    # Calculate capital invested for each scenario
-    capital_30yr = scenarios["30-Year Mortgage"]["total_invested"] + DOWN_PAYMENT + CLOSING_COSTS + (HIDDEN_COSTS * MONTHS)
-    capital_15yr = scenarios["15-Year Mortgage"]["total_invested"] + DOWN_PAYMENT + CLOSING_COSTS + (HIDDEN_COSTS * MONTHS)
-    capital_5yr = scenarios["5-Year Payoff"]["total_invested"] + DOWN_PAYMENT + CLOSING_COSTS + (HIDDEN_COSTS * MONTHS)
-    capital_rent = scenarios["Rent Only"]["total_invested"]
+    # Get capital invested from dataframe (cumulative at the view end year)
+    capital_30yr = final_row["30yr_capital"] + DOWN_PAYMENT + CLOSING_COSTS + (HIDDEN_COSTS * view_end_year * 12)
+    capital_15yr = final_row["15yr_capital"] + DOWN_PAYMENT + CLOSING_COSTS + (HIDDEN_COSTS * view_end_year * 12)
+    capital_5yr = final_row["5yr_capital"] + DOWN_PAYMENT + CLOSING_COSTS + (HIDDEN_COSTS * view_end_year * 12)
+    capital_rent = final_row["rent_capital"]
     
     col1, col2, col3, col4 = st.columns(4)
     

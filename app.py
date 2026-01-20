@@ -73,7 +73,7 @@ def main():
     # ==========================================================================
     # RUN SIMULATION
     # ==========================================================================
-    df, scenarios, final_home_value = run_simulation(
+    df_full, scenarios, final_home_value = run_simulation(
         market_mode=inputs.market_mode,
         annual_invest_return=inputs.annual_invest_return,
         historical_scale=inputs.historical_scale,
@@ -86,6 +86,19 @@ def main():
     )
     
     # ==========================================================================
+    # FILTER BY VIEW RANGE
+    # ==========================================================================
+    start_cal_year = 2025 + inputs.view_start_year  # Convert to calendar year
+    end_cal_year = 2025 + inputs.view_end_year
+    
+    # Filter dataframe to view range
+    df = df_full[(df_full["Year"] >= start_cal_year) & (df_full["Year"] <= end_cal_year)].copy()
+    
+    # Calculate view-specific home value (at end of view range)
+    view_end_row = df_full[df_full["Year"] == end_cal_year].iloc[0] if end_cal_year <= 2055 else df_full.iloc[-1]
+    view_home_value = view_end_row["Home Value"]
+    
+    # ==========================================================================
     # MAIN CONTENT
     # ==========================================================================
     render_header()
@@ -93,7 +106,8 @@ def main():
     # --------------------------------------------------------------------------
     # SECTION 1: Main Comparison Chart
     # --------------------------------------------------------------------------
-    st.header("📈 Comparison Over 30 Years")
+    year_range_text = f"Year {inputs.view_start_year} to Year {inputs.view_end_year}" if inputs.view_start_year > 0 or inputs.view_end_year < 30 else "30 Years"
+    st.header(f"📈 Comparison Over {year_range_text}")
     
     # Chart controls
     col_left, col_right = st.columns([1, 1])
@@ -143,9 +157,9 @@ def main():
         st.plotly_chart(fig, use_container_width=True, config=INTERACTIVE_CHART_CONFIG)
     
     # --------------------------------------------------------------------------
-    # SECTION 2: Winner Cards
+    # SECTION 2: Winner Cards (at end of view range)
     # --------------------------------------------------------------------------
-    render_winner_cards(df, scenarios)
+    render_winner_cards(df, scenarios, inputs.view_end_year)
     
     # --------------------------------------------------------------------------
     # SECTION 3: Capital Invested vs Final Value
@@ -170,7 +184,9 @@ def main():
         inputs.monthly_budget_base,
         inputs.annual_budget_increase,
         inputs.initial_rent,
-        inputs.annual_rent_increase
+        inputs.annual_rent_increase,
+        inputs.view_start_year,
+        inputs.view_end_year
     )
     st.plotly_chart(fig3, use_container_width=True, config=INTERACTIVE_CHART_CONFIG)
     

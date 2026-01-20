@@ -129,6 +129,19 @@ def build_main_comparison_chart(
     
     y_axis_title = f"{metric_choice} {'Added' if view_mode == 'Yearly' else ''} ($)"
     
+    # Get actual year range from data
+    x_min = df["Year"].min()
+    x_max = df["Year"].max()
+    
+    # Calculate tick intervals based on range
+    year_span = x_max - x_min
+    if year_span <= 10:
+        tick_interval = 1
+    elif year_span <= 20:
+        tick_interval = 2
+    else:
+        tick_interval = 5
+    
     fig.update_layout(
         height=500,
         margin=dict(l=0, r=0, t=40, b=0),
@@ -141,10 +154,10 @@ def build_main_comparison_chart(
             fixedrange=False,
         ),
         xaxis=dict(
-            range=[START_YEAR, END_YEAR],
+            range=[x_min, x_max],
             constrain="range",
             tickmode='array',
-            tickvals=list(range(START_YEAR, END_YEAR + 1, 5)),
+            tickvals=list(range(x_min, x_max + 1, tick_interval)),
             fixedrange=False,
         ),
         legend=dict(
@@ -204,7 +217,9 @@ def build_annual_investment_chart(
     monthly_budget_base: float,
     annual_budget_increase: float,
     initial_rent: float,
-    annual_rent_increase: float
+    annual_rent_increase: float,
+    view_start_year: int = 0,
+    view_end_year: int = 30
 ) -> go.Figure:
     """
     Build line chart showing annual investment amounts by scenario.
@@ -214,6 +229,8 @@ def build_annual_investment_chart(
         annual_budget_increase: Annual budget growth rate (decimal)
         initial_rent: Starting monthly rent
         annual_rent_increase: Annual rent increase rate (decimal)
+        view_start_year: Start of view range (0-30)
+        view_end_year: End of view range (0-30)
     
     Returns:
         Plotly Figure object
@@ -231,7 +248,11 @@ def build_annual_investment_chart(
     yearly_labels = []
     est_payoff_years = 5  # 5-Year scenario pays off in exactly 5 years
     
-    for year in range(1, 31):
+    # Only include years in view range (year 1-30 maps to index 0-29)
+    start_idx = max(1, view_start_year)  # Can't start at year 0 for investment
+    end_idx = view_end_year
+    
+    for year in range(start_idx, end_idx + 1):
         yearly_labels.append(START_YEAR + year)
         year_budget = monthly_budget_base * ((1 + annual_budget_increase) ** (year - 1))
         
@@ -253,22 +274,12 @@ def build_annual_investment_chart(
             annual_investable = max(0, (year_budget - monthly_housing) * 12)
             yearly_invest[scenario].append(annual_investable)
     
-    # Pad to 30 values if needed
-    for scenario, values in yearly_invest.items():
-        while len(values) < 30:
-            year_idx = len(values)
-            year_budget = monthly_budget_base * ((1 + annual_budget_increase) ** year_idx)
-            if scenario == "5-Year Payoff":
-                values.append((year_budget - HIDDEN_COSTS) * 12)
-            else:
-                values.append(values[-1] if values else 0)
-    
     fig = go.Figure()
     
     for scenario, values in yearly_invest.items():
         fig.add_trace(go.Scatter(
             x=yearly_labels,
-            y=values,
+            y=values[:len(yearly_labels)],  # Match lengths
             mode='lines+markers',
             name=scenario,
             line=dict(color=SCENARIO_COLORS[scenario], width=2),
@@ -276,7 +287,15 @@ def build_annual_investment_chart(
             hovertemplate=f"<b>{scenario}</b><br>%{{x}}<br>Annual Investment: $%{{y:,.0f}}<extra></extra>"
         ))
     
-    y_max_invest = max(max(v) for v in yearly_invest.values()) * 1.05
+    # Calculate y-axis max from visible data
+    all_values = [v for vals in yearly_invest.values() for v in vals[:len(yearly_labels)]]
+    y_max_invest = max(all_values) * 1.05 if all_values else 100000
+    
+    # Calculate x-axis range and ticks
+    x_min = min(yearly_labels) if yearly_labels else START_YEAR + 1
+    x_max = max(yearly_labels) if yearly_labels else END_YEAR
+    year_span = x_max - x_min
+    tick_interval = 1 if year_span <= 10 else (2 if year_span <= 20 else 5)
     
     fig.update_layout(
         height=400,
@@ -290,10 +309,10 @@ def build_annual_investment_chart(
             fixedrange=False,
         ),
         xaxis=dict(
-            range=[START_YEAR + 1, END_YEAR],
+            range=[x_min, x_max],
             constrain="range",
             tickmode='array',
-            tickvals=list(range(START_YEAR + 1, END_YEAR + 1, 5)),
+            tickvals=list(range(x_min, x_max + 1, tick_interval)),
             fixedrange=False,
         ),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="center", x=0.5),
