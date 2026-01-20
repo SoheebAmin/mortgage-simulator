@@ -157,9 +157,13 @@ def main():
         st.plotly_chart(fig, use_container_width=True, config=INTERACTIVE_CHART_CONFIG)
     
     # --------------------------------------------------------------------------
-    # SECTION 2: Winner Cards (at end of view range)
+    # SECTION 2: Winner Cards (at end of view range, based on selected metric)
+    # Only shown in Total view (Yearly doesn't make sense for rankings)
     # --------------------------------------------------------------------------
-    render_winner_cards(df, scenarios, inputs.view_end_year)
+    if view_mode == "Total":
+        render_winner_cards(df, scenarios, inputs.view_end_year, metric_choice)
+    else:
+        st.caption("📊 *Winner cards show cumulative totals - switch to 'Total' view to see rankings*")
     
     # --------------------------------------------------------------------------
     # SECTION 3: Capital Invested vs Final Value
