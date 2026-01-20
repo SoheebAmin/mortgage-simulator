@@ -35,7 +35,7 @@ class UserInputs:
     market_mode: str              # "Flat Assumption", "Historical Mapping", or "Historical Random"
     market_return: float          # Annual return percentage (e.g., 10.4)
     annual_invest_return: float   # As decimal (e.g., 0.104)
-    historical_scale: float       # Scale factor for historical mapping
+    historical_scale: float       # Additive shift for historical mapping (allows negative returns)
     shuffled_returns: Optional[dict] = None  # For Historical Random mode: {sim_year: return_pct}
     
     # View range (which years to display/compare)
@@ -283,7 +283,11 @@ def render_sidebar() -> UserInputs:
     annual_rent_increase = rent_increase / 100
     annual_budget_increase = budget_increase / 100
     annual_post_payoff_increase = post_payoff_budget_increase / 100
-    historical_scale = market_return / HISTORICAL_AVG
+    # Use additive shift (not multiplicative) so negative returns work correctly
+    # At 10.4% (historical avg): shift = 0
+    # At 5%: shift = -5.4% (all years reduced by 5.4%)
+    # At -5%: shift = -15.4% (all years reduced by 15.4%, making bad years terrible)
+    historical_scale = (market_return - HISTORICAL_AVG) / 100  # Now a decimal shift
     
     return UserInputs(
         market_mode=market_mode,

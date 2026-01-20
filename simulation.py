@@ -32,7 +32,7 @@ def get_annual_return(
     year: int, 
     market_mode: str, 
     annual_invest_return: float, 
-    historical_scale: float,
+    historical_shift: float,
     shuffled_returns: dict = None
 ) -> float:
     """
@@ -42,7 +42,7 @@ def get_annual_return(
         year: Simulation year (2026-2055)
         market_mode: "Flat Assumption", "Historical Mapping", or "Historical Random"
         annual_invest_return: The flat rate (decimal) from slider
-        historical_scale: Multiplier to scale historical returns to match slider average
+        historical_shift: Additive shift to apply to historical returns (allows negative targeting)
         shuffled_returns: For Historical Random mode - dict mapping sim_year to return percentage
     
     Returns:
@@ -51,20 +51,25 @@ def get_annual_return(
     MODIFICATION GUIDE:
     - To add new market modes, add elif branches here
     - To implement "strategy change at year X", check year parameter
+    
+    SCALING APPROACH:
+    - We use ADDITIVE shift (not multiplicative) so negative targets work correctly
+    - If historical avg is 10.4% and user selects -5%, shift = -15.4%
+    - Each historical year has this shift added, so good years become worse, bad years become terrible
     """
     if market_mode == "Flat Assumption":
         return annual_invest_return
     elif market_mode == "Historical Random" and shuffled_returns:
-        # Historical Random: Use pre-shuffled returns, scaled by historical_scale
+        # Historical Random: Use pre-shuffled returns + additive shift
         if year in shuffled_returns:
-            return (shuffled_returns[year] / 100) * historical_scale
+            return (shuffled_returns[year] / 100) + historical_shift
         else:
             return annual_invest_return  # Fallback
     else:
         # Historical Mapping: 2026 -> 1995, 2027 -> 1996, etc.
         historical_year = 1995 + (year - 2026)
         if historical_year in SP500_HISTORICAL:
-            return (SP500_HISTORICAL[historical_year] / 100) * historical_scale
+            return (SP500_HISTORICAL[historical_year] / 100) + historical_shift
         else:
             return annual_invest_return  # Fallback
 

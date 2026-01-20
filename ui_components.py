@@ -466,7 +466,8 @@ def render_key_insights(
     # Determine key factors
     high_market = market_return >= 9
     medium_market = 7 <= market_return < 9
-    low_market = market_return < 7
+    low_market = 0 <= market_return < 7
+    negative_market = market_return < 0  # Depression scenario
     
     high_post_payoff = post_payoff_annual > annual_budget * 0.8
     low_post_payoff = post_payoff_annual < annual_budget * 0.5
@@ -479,7 +480,8 @@ def render_key_insights(
     high_rent = initial_rent > 3500
     
     high_appreciation = home_appreciation >= 0.04
-    low_appreciation = home_appreciation < 0.03
+    low_appreciation = 0 <= home_appreciation < 0.03
+    negative_appreciation = home_appreciation < 0  # Housing crash scenario
     
     # Market mode description and impact analysis
     if market_mode == "Flat Assumption":
@@ -501,23 +503,40 @@ def render_key_insights(
     # Note: Avoid $ signs as Streamlit interprets them as LaTeX
     def get_primary_reason(winner_name):
         if winner_name == "5-Year Payoff":
-            if low_market:
+            if negative_market:
+                return f"at {market_return}% returns (avoiding market losses)"
+            elif low_market:
                 return f"at {market_return}% returns (interest savings beat market)"
             elif high_post_payoff:
                 return f"due to high post-payoff investing ({post_payoff_annual/1000:.0f}k/yr)"
             else:
                 return f"with 25 years of post-payoff investing"
         elif winner_name == "15-Year Mortgage":
+            if negative_market:
+                return f"balancing less market exposure + lower rate"
             return f"balancing early investing + lower rate ({RATE_15YR*100:.1f}%)"
         elif winner_name == "30-Year Mortgage":
-            if high_market:
+            if negative_market:
+                return f"minimizing cash into declining market"
+            elif high_market:
                 return f"at {market_return}% returns (early investing wins)"
             else:
                 return f"due to 30 years of compounding"
         else:  # Rent Only
+            if negative_appreciation:
+                return f"avoiding home value decline ({home_appreciation*100:.1f}%/yr)"
             return f"with down payment invested from day 1"
     
     primary_reason = get_primary_reason(winner)
+    
+    # Show depression/crash warning if applicable
+    if negative_market or negative_appreciation:
+        warning_parts = []
+        if negative_market:
+            warning_parts.append(f"market decline ({market_return}%/yr)")
+        if negative_appreciation:
+            warning_parts.append(f"home value decline ({home_appreciation*100:.1f}%/yr)")
+        st.error(f"⚠️ **Depression Scenario Active:** {' and '.join(warning_parts)}. This simulates worst-case economic conditions.")
     
     # =========================================================================
     # 5-YEAR PAYOFF WINS
@@ -530,15 +549,21 @@ def render_key_insights(
             st.markdown("**Why This Scenario Wins:**")
             reasons = []
             
+            # Negative scenario insights
+            if negative_market:
+                reasons.append(f"• **Negative market ({market_return}%/yr)** - less money exposed to declining stocks")
+            if negative_appreciation:
+                reasons.append(f"• **Falling home values ({home_appreciation*100:.1f}%/yr)** - but you still have a roof; equity loss is unavoidable")
+            
             # Market mode specific insight
-            if market_mode == "Historical Mapping":
+            if market_mode == "Historical Mapping" and not negative_market:
                 reasons.append(f"• **Historical mapping ({market_mode_short})** - early 2000s crash hurts early investors; 5-Year avoids this by investing later")
-            elif market_mode == "Historical Random":
+            elif market_mode == "Historical Random" and not negative_market:
                 reasons.append(f"• **Random market timing ({market_mode_short})** - unpredictable returns favor debt-free flexibility")
             elif market_mode == "Flat Assumption" and low_market:
                 reasons.append(f"• **Flat {market_return}% return** - steady low returns make guaranteed interest savings more valuable")
             
-            if low_market:
+            if low_market and not negative_market:
                 reasons.append(f"• **Low market return ({market_return}%)** - close to mortgage rate ({RATE_15YR*100:.1f}%), so avoiding interest is valuable")
             elif medium_market:
                 reasons.append(f"• **Moderate market return ({market_return}%)** - not high enough to overcome 25-year investing window")
