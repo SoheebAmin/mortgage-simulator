@@ -208,11 +208,11 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
         v["growth"] = v["net_worth"] - v["capital"]
     
     # Calculate housing cost (what you PAID for the house itself)
-    # For homeowners: down payment + closing costs + interest paid (NOT hidden costs - those are maintenance)
+    # For homeowners: Home Price + Closing Costs + Interest (down payment is part of home price!)
     # For renter: total rent paid (but they have $0 equity)
-    all_values["30-Year Mortgage"]["housing_cost"] = DOWN_PAYMENT + CLOSING_COSTS + scenarios["30-Year Mortgage"]["total_interest"]
-    all_values["15-Year Mortgage"]["housing_cost"] = DOWN_PAYMENT + CLOSING_COSTS + scenarios["15-Year Mortgage"]["total_interest"]
-    all_values["5-Year Payoff"]["housing_cost"] = DOWN_PAYMENT + CLOSING_COSTS + scenarios["5-Year Payoff"]["total_interest"]
+    all_values["30-Year Mortgage"]["housing_cost"] = HOME_VALUE_START + CLOSING_COSTS + scenarios["30-Year Mortgage"]["total_interest"]
+    all_values["15-Year Mortgage"]["housing_cost"] = HOME_VALUE_START + CLOSING_COSTS + scenarios["15-Year Mortgage"]["total_interest"]
+    all_values["5-Year Payoff"]["housing_cost"] = HOME_VALUE_START + CLOSING_COSTS + scenarios["5-Year Payoff"]["total_interest"]
     all_values["Rent Only"]["housing_cost"] = scenarios["Rent Only"]["total_rent"]  # Just rent, no equity
     
     # Get values for the selected metric
@@ -280,9 +280,8 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
             details.append(("Return", return_pct, "#86efac" if return_pct > 0 else "#fca5a5"))
         
         elif metric == "Home Equity":
-            # Show cost of house (winner = lowest cost), then net worth
+            # Show cost of house (winner = lowest cost)
             details.append(("Cost of House", v["housing_cost"], "#fca5a5"))  # Light red - cost is "bad"
-            details.append(("Net Worth", v["net_worth"], "#93c5fd"))
         
         elif metric == "Stocks Value":
             # Show capital invested, net worth
