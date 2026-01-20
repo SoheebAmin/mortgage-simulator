@@ -199,22 +199,30 @@ def build_capital_vs_value_chart(capital_df: pd.DataFrame, value_type: str = "�
     scenarios = capital_df['Scenario'].tolist()
     stocks = capital_df['Final Investment Value'].tolist()
     equity = capital_df['Home Equity'].tolist()
-    capital_in = capital_df['Total Capital Invested'].tolist()
+    stock_capital = capital_df['Total Capital Invested'].tolist()
+    housing_capital = capital_df['Housing Capital'].tolist() if 'Housing Capital' in capital_df.columns else [0] * len(scenarios)
     
-    # Determine what value to show based on selection
+    # Determine what value AND what capital to show based on selection
+    # Match capital to value type for accurate ROI comparison
     if "Stocks Only" in value_type:
         final_value = stocks
+        capital_in = stock_capital  # Only stock contributions
         value_label = "📈 Final Stocks Value"
+        capital_label = "💵 Stock Capital"
         bar_color = '#10b981'  # Green
         hover_text = "Stock Portfolio"
     elif "Home Equity" in value_type:
         final_value = equity
+        capital_in = housing_capital  # Only housing costs
         value_label = "🏠 Home Equity"
+        capital_label = "💵 Housing Capital"
         bar_color = '#3b82f6'  # Blue
         hover_text = "Home Equity"
     else:  # Net Worth (Stocks + Equity)
         final_value = [s + e for s, e in zip(stocks, equity)]
+        capital_in = [sc + hc for sc, hc in zip(stock_capital, housing_capital)]  # Total capital
         value_label = "📊 Net Worth"
+        capital_label = "💵 Total Capital"
         bar_color = '#8b5cf6'  # Purple
         hover_text = "Net Worth (Stocks + Equity)"
     
@@ -223,7 +231,7 @@ def build_capital_vs_value_chart(capital_df: pd.DataFrame, value_type: str = "�
     bar_width = 0.25  # Thin bars
     
     fig.add_trace(go.Bar(
-        name='💵 Capital Invested',
+        name=capital_label,
         x=[x - bar_width/2 for x in x_positions],
         y=capital_in,
         width=bar_width,
