@@ -191,7 +191,7 @@ def render_sidebar() -> UserInputs:
     with st.sidebar.expander("🔧 Advanced: Post-Payoff Budget"):
         st.caption("After mortgage is paid off, use a different annual budget")
         
-        min_post_payoff_annual = int(929 * 12)  # ~$11,148/year for hidden costs
+        min_post_payoff_annual = int(929 * 12)  # ~$11,148/year for remaining home costs
         
         post_payoff_annual = st.slider(
             "Post-Payoff Annual Budget ($)",
@@ -199,7 +199,7 @@ def render_sidebar() -> UserInputs:
             max_value=max_annual,
             value=annual_budget,  # Default: same as main budget
             step=1000,
-            help="Annual budget available for investment after mortgage is paid off. Hidden costs (~$11k/yr) are deducted first, rest goes to investment."
+            help="Annual budget available for investment after mortgage is paid off. Remaining home costs (~$11k/yr: taxes, insurance, repairs, HOA) are deducted first, rest goes to investment."
         )
         post_payoff_budget = post_payoff_annual / 12  # Convert to monthly for simulation
         

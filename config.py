@@ -43,7 +43,7 @@ _factor = (1 + _monthly_rate) ** PAYOFF_5YR_MONTHS
 PMT_5YR = LOAN_AMOUNT * (_monthly_rate * _factor) / (_factor - 1)  # ~$8,306.67/month
 
 # =============================================================================
-# HIDDEN COSTS (Monthly amounts)
+# REMAINING HOME COSTS (Monthly amounts - taxes, insurance, repairs, HOA)
 # =============================================================================
 PROP_TAX = 500        # ~$6,000/year actual for 63129
 INSURANCE = 200       # $2,400/year homeowner's insurance
@@ -56,7 +56,7 @@ RENTER_INSURANCE = 25  # Monthly renter's insurance for Rent Only scenario
 # =============================================================================
 # BUDGET CONSTRAINTS
 # =============================================================================
-# Minimum budget = 15-year mortgage + hidden costs (can't go lower or 15-yr defaults)
+# Minimum budget = 15-year mortgage + remaining home costs (can't go lower or 15-yr defaults)
 MIN_BUDGET = PMT_15YR + HIDDEN_COSTS  # ~$4,627.02/month
 
 # Default budget = 5-year aggressive payoff amount

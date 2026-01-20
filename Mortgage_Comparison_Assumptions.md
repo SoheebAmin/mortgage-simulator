@@ -19,10 +19,10 @@
 - **Investment Return**: **10.4% nominal** (S&P 500 w/ dividends)
 
 ### 2. Monthly Budget (The "Pool of Money")
-- **Years 1 - 5.17**: **$9,063.12/month** (Base + $4.4k extra + Hidden costs)
-- **Years 6 - 30**: **$4,627.02/month** (Base + Hidden costs)
+- **Years 1 - 5.17**: **$9,063.12/month** (Base + $4.4k extra + Remaining home costs)
+- **Years 6 - 30**: **$4,627.02/month** (Base + Remaining home costs)
 
-### 3. Homeowner Hidden Costs
+### 3. Remaining Home Costs
 - **Property Tax**: $500/month (Actual for property is ~$466, but using $500 for consistency)
 - **Insurance**: $200/month
 - **Repairs**: $200/month

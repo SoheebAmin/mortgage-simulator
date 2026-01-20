@@ -259,7 +259,7 @@ def run_simulation(
         if s["balance"] > 0:
             interest = s["balance"] * s["rate"]
             s["total_interest"] += interest
-            # Use ALL available budget (minus hidden costs) to pay down mortgage
+            # Use ALL available budget (minus remaining home costs) to pay down mortgage
             max_toward_mortgage = month_budget - HIDDEN_COSTS
             principal = min(s["balance"], max_toward_mortgage - interest)
             s["balance"] -= principal
