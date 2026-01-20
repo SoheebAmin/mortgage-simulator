@@ -310,35 +310,52 @@ def render_fixed_parameters(monthly_budget_base: float, budget_increase: float):
         """)
 
 
-def render_historical_mapping_table(market_mode: str, market_return: float, historical_scale: float):
+def render_historical_mapping_table(market_mode: str, market_return: float, historical_scale: float, shuffled_returns: dict = None):
     """
-    Render the historical S&P 500 mapping table when in Historical Mapping mode.
+    Render the historical S&P 500 mapping table when in Historical Mapping or Random mode.
     
     Args:
         market_mode: Current market mode selection
         market_return: Target market return percentage
         historical_scale: Scale factor being applied
+        shuffled_returns: For Historical Random mode - dict mapping sim_year to return percentage
     """
-    if market_mode != "Historical Mapping":
-        return
+    if market_mode == "Historical Mapping":
+        with st.expander("📈 Historical S&P 500 Mapping (1995-2024 → 2026-2055)"):
+            st.markdown(f"**Scaling Factor:** {historical_scale:.2f}x (to achieve {market_return}% average)")
+            
+            mapping_data = []
+            for sim_year in range(2026, 2056):
+                hist_year = 1995 + (sim_year - 2026)
+                orig_return = SP500_HISTORICAL[hist_year]
+                scaled_return = orig_return * historical_scale
+                mapping_data.append({
+                    "Sim Year": sim_year,
+                    "Historical Year": hist_year,
+                    "Original Return": f"{orig_return:.1f}%",
+                    "Scaled Return": f"{scaled_return:.1f}%"
+                })
+            
+            mapping_df = pd.DataFrame(mapping_data)
+            st.dataframe(mapping_df, use_container_width=True, hide_index=True, height=300)
     
-    with st.expander("📈 Historical S&P 500 Mapping (1995-2024 → 2026-2055)"):
-        st.markdown(f"**Scaling Factor:** {historical_scale:.2f}x (to achieve {market_return}% average)")
-        
-        mapping_data = []
-        for sim_year in range(2026, 2056):
-            hist_year = 1995 + (sim_year - 2026)
-            orig_return = SP500_HISTORICAL[hist_year]
-            scaled_return = orig_return * historical_scale
-            mapping_data.append({
-                "Sim Year": sim_year,
-                "Historical Year": hist_year,
-                "Original Return": f"{orig_return:.1f}%",
-                "Scaled Return": f"{scaled_return:.1f}%"
-            })
-        
-        mapping_df = pd.DataFrame(mapping_data)
-        st.dataframe(mapping_df, use_container_width=True, hide_index=True, height=300)
+    elif market_mode == "Historical Random" and shuffled_returns:
+        with st.expander("🔀 Shuffled Historical Returns (Random Sequence)"):
+            st.markdown(f"**Scaling Factor:** {historical_scale:.2f}x (to achieve {market_return}% average)")
+            st.caption("Click 🔀 in sidebar to shuffle again and see different outcomes!")
+            
+            mapping_data = []
+            for sim_year in range(2026, 2056):
+                orig_return = shuffled_returns.get(sim_year, 0)
+                scaled_return = orig_return * historical_scale
+                mapping_data.append({
+                    "Sim Year": sim_year,
+                    "Original Return": f"{orig_return:.1f}%",
+                    "Scaled Return": f"{scaled_return:.1f}%"
+                })
+            
+            mapping_df = pd.DataFrame(mapping_data)
+            st.dataframe(mapping_df, use_container_width=True, hide_index=True, height=300)
 
 
 def render_header():

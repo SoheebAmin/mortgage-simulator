@@ -27,15 +27,22 @@ from config import (
 )
 
 
-def get_annual_return(year: int, market_mode: str, annual_invest_return: float, historical_scale: float) -> float:
+def get_annual_return(
+    year: int, 
+    market_mode: str, 
+    annual_invest_return: float, 
+    historical_scale: float,
+    shuffled_returns: dict = None
+) -> float:
     """
     Get the annual investment return for a simulation year (2026-2055).
     
     Args:
         year: Simulation year (2026-2055)
-        market_mode: "Flat Assumption" or "Historical Mapping"
+        market_mode: "Flat Assumption", "Historical Mapping", or "Historical Random"
         annual_invest_return: The flat rate (decimal) from slider
         historical_scale: Multiplier to scale historical returns to match slider average
+        shuffled_returns: For Historical Random mode - dict mapping sim_year to return percentage
     
     Returns:
         Annual return as decimal (e.g., 0.104 for 10.4%)
@@ -46,6 +53,12 @@ def get_annual_return(year: int, market_mode: str, annual_invest_return: float, 
     """
     if market_mode == "Flat Assumption":
         return annual_invest_return
+    elif market_mode == "Historical Random" and shuffled_returns:
+        # Historical Random: Use pre-shuffled returns, scaled by historical_scale
+        if year in shuffled_returns:
+            return (shuffled_returns[year] / 100) * historical_scale
+        else:
+            return annual_invest_return  # Fallback
     else:
         # Historical Mapping: 2026 -> 1995, 2027 -> 1996, etc.
         historical_year = 1995 + (year - 2026)
@@ -55,9 +68,15 @@ def get_annual_return(year: int, market_mode: str, annual_invest_return: float, 
             return annual_invest_return  # Fallback
 
 
-def get_monthly_return(year: int, market_mode: str, annual_invest_return: float, historical_scale: float) -> float:
+def get_monthly_return(
+    year: int, 
+    market_mode: str, 
+    annual_invest_return: float, 
+    historical_scale: float,
+    shuffled_returns: dict = None
+) -> float:
     """Convert annual return to monthly compounding rate."""
-    annual = get_annual_return(year, market_mode, annual_invest_return, historical_scale)
+    annual = get_annual_return(year, market_mode, annual_invest_return, historical_scale, shuffled_returns)
     return (1 + annual)**(1/12) - 1
 
 
@@ -69,7 +88,8 @@ def run_simulation(
     initial_rent: float,
     annual_rent_increase: float,
     monthly_budget_base: float,
-    annual_budget_increase: float
+    annual_budget_increase: float,
+    shuffled_returns: dict = None
 ) -> tuple[pd.DataFrame, dict, float]:
     """
     Run the full 30-year simulation for all scenarios.
@@ -144,7 +164,7 @@ def run_simulation(
         
         # Get this year's market return (varies in Historical Mapping mode)
         monthly_return = get_monthly_return(
-            current_year, market_mode, annual_invest_return, historical_scale
+            current_year, market_mode, annual_invest_return, historical_scale, shuffled_returns
         )
         
         # Budget increases annually (at start of each new year after year 1)

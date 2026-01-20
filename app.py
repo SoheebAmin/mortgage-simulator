@@ -81,7 +81,8 @@ def main():
         initial_rent=inputs.initial_rent,
         annual_rent_increase=inputs.annual_rent_increase,
         monthly_budget_base=inputs.monthly_budget_base,
-        annual_budget_increase=inputs.annual_budget_increase
+        annual_budget_increase=inputs.annual_budget_increase,
+        shuffled_returns=inputs.shuffled_returns
     )
     
     # ==========================================================================
@@ -182,7 +183,7 @@ def main():
     # SECTION 6: Reference Information
     # --------------------------------------------------------------------------
     render_fixed_parameters(inputs.monthly_budget_base, inputs.budget_increase)
-    render_historical_mapping_table(inputs.market_mode, inputs.market_return, inputs.historical_scale)
+    render_historical_mapping_table(inputs.market_mode, inputs.market_return, inputs.historical_scale, inputs.shuffled_returns)
 
 
 if __name__ == "__main__":

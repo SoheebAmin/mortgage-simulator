@@ -16,9 +16,11 @@ The main app.py uses these values to run the simulation.
 """
 
 import streamlit as st
-from dataclasses import dataclass
+import random
+from dataclasses import dataclass, field
+from typing import Optional
 from config import (
-    SLIDER_DEFAULTS, MIN_BUDGET, DEFAULT_BUDGET, HISTORICAL_AVG
+    SLIDER_DEFAULTS, MIN_BUDGET, DEFAULT_BUDGET, HISTORICAL_AVG, SP500_HISTORICAL
 )
 
 
@@ -29,24 +31,25 @@ class UserInputs:
     Add new fields here when adding new controls.
     """
     # Market settings
-    market_mode: str              # "Flat Assumption" or "Historical Mapping"
+    market_mode: str              # "Flat Assumption", "Historical Mapping", or "Historical Random"
     market_return: float          # Annual return percentage (e.g., 10.4)
     annual_invest_return: float   # As decimal (e.g., 0.104)
     historical_scale: float       # Scale factor for historical mapping
+    shuffled_returns: Optional[dict] = None  # For Historical Random mode: {sim_year: return_pct}
     
     # Home appreciation
-    home_appreciation: float      # Annual percentage (e.g., 3.8)
-    annual_home_appreciation: float  # As decimal
+    home_appreciation: float = 0.0      # Annual percentage (e.g., 3.8)
+    annual_home_appreciation: float = 0.0  # As decimal
     
     # Rent settings
-    initial_rent: float           # Monthly rent in dollars
-    rent_increase: float          # Annual percentage (e.g., 3.5)
-    annual_rent_increase: float   # As decimal
+    initial_rent: float = 0.0           # Monthly rent in dollars
+    rent_increase: float = 0.0          # Annual percentage (e.g., 3.5)
+    annual_rent_increase: float = 0.0   # As decimal
     
     # Budget settings
-    monthly_budget_base: float    # Monthly budget in dollars
-    budget_increase: float        # Annual percentage (e.g., 0.0)
-    annual_budget_increase: float # As decimal
+    monthly_budget_base: float = 0.0    # Monthly budget in dollars
+    budget_increase: float = 0.0        # Annual percentage (e.g., 0.0)
+    annual_budget_increase: float = 0.0 # As decimal
 
 
 def render_sidebar() -> UserInputs:
@@ -71,16 +74,54 @@ def render_sidebar() -> UserInputs:
     
     market_mode = st.sidebar.radio(
         "Market Return Mode",
-        ["Flat Assumption", "Historical Mapping"],
-        horizontal=True,
-        help="Flat: Same return every year. Historical: Uses actual S&P 500 returns from 1995-2024 mapped to 2026-2055."
+        ["Flat Assumption", "Historical Mapping", "Historical Random"],
+        horizontal=False,
+        help="""
+        **Flat Assumption:** Same return every year (predictable growth).
+        
+        **Historical Mapping:** Uses actual S&P 500 returns from 1995-2024 mapped sequentially to 2026-2055. Shows realistic volatility including crashes (2008→2033).
+        
+        **Historical Random:** Shuffles historical returns to random years. Click 🔀 to see different sequences. Shows how timing luck affects outcomes.
+        """
     )
+    
+    # Show shuffle button for Historical Random mode
+    shuffled_returns = None
+    if market_mode == "Historical Random":
+        # Initialize session state for random seed if not exists
+        if "random_seed" not in st.session_state:
+            st.session_state.random_seed = random.randint(0, 999999)
+        
+        col1, col2 = st.sidebar.columns([3, 1])
+        with col1:
+            st.caption("Shuffled historical returns")
+        with col2:
+            if st.button("🔀", help="Click to shuffle years randomly and see a different sequence of returns"):
+                st.session_state.random_seed = random.randint(0, 999999)
+                st.rerun()
+        
+        # Generate shuffled returns using the seed
+        random.seed(st.session_state.random_seed)
+        historical_years = list(SP500_HISTORICAL.keys())
+        shuffled_years = historical_years.copy()
+        random.shuffle(shuffled_years)
+        
+        # Map: simulation year (2026-2055) -> shuffled historical year's return
+        shuffled_returns = {}
+        for i, sim_year in enumerate(range(2026, 2056)):
+            hist_year = shuffled_years[i]
+            shuffled_returns[sim_year] = SP500_HISTORICAL[hist_year]
     
     s = SLIDER_DEFAULTS["market_return"]
     market_return = st.sidebar.slider(
         "Annual Market Return (%)",
         min_value=s["min"], max_value=s["max"], value=s["default"], step=s["step"],
-        help="Flat: This exact rate each year. Historical: Scales all historical returns so average equals this value."
+        help="""
+        **Flat mode:** This exact rate applies every year.
+        
+        **Historical modes:** Scales all historical returns proportionally so their average equals this value. 
+        Example: If set to 8% (vs historical 10.4%), all returns are multiplied by 0.77x.
+        """
     )
     
     s = SLIDER_DEFAULTS["home_appreciation"]
@@ -143,6 +184,7 @@ def render_sidebar() -> UserInputs:
         market_return=market_return,
         annual_invest_return=annual_invest_return,
         historical_scale=historical_scale,
+        shuffled_returns=shuffled_returns,
         home_appreciation=home_appreciation,
         annual_home_appreciation=annual_home_appreciation,
         initial_rent=initial_rent,
