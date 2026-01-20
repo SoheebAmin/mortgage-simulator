@@ -115,6 +115,15 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
     final_row = df.iloc[-1]
     
     # Get all values we need first (for all metrics)
+    # CAPITAL CALCULATION:
+    # - For homeowners: stocks invested + down payment + closing costs + hidden costs
+    #   (mortgage payments come from budget, not "extra" capital)
+    # - For renter: stocks invested + rent paid (rent is "lost" money like interest)
+    #   This makes ROI comparison fair - both count ALL money spent
+    
+    # Get total rent paid from scenarios dict
+    total_rent_paid = scenarios["Rent Only"]["total_rent"] if "Rent Only" in scenarios else 0
+    
     all_values = {
         "30-Year Mortgage": {
             "net_worth": final_row["30-Year Mortgage"],
@@ -138,7 +147,8 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
             "net_worth": final_row["Rent Only"],
             "equity": 0,
             "stocks": final_row["rent_invested"],
-            "capital": final_row["rent_capital"],
+            # Include rent paid as "capital" - it's lost money like mortgage interest
+            "capital": final_row["rent_capital"] + total_rent_paid,
         },
     }
     
