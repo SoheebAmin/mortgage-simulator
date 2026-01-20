@@ -108,7 +108,7 @@ def main():
     # SECTION 1: Main Comparison Chart
     # --------------------------------------------------------------------------
     year_range_text = f"Year {inputs.view_start_year} to Year {inputs.view_end_year}" if inputs.view_start_year > 0 or inputs.view_end_year < 30 else "30 Years"
-    st.header(f"📈 Comparison Over {year_range_text}")
+    st.markdown(f"## 📈 Comparison Over {year_range_text}")
     
     # Chart controls
     col_left, col_right = st.columns([1, 1])
@@ -184,7 +184,8 @@ def main():
     # --------------------------------------------------------------------------
     # SECTION 3: Capital Invested vs Final Value
     # --------------------------------------------------------------------------
-    st.header("💰 Capital Invested vs Final Value")
+    st.markdown("<br><br>", unsafe_allow_html=True)  # Add spacing
+    st.markdown("## 💰 Capital Invested vs Final Value")
     
     # Toggle for what to show in the chart
     value_type = st.radio(
@@ -205,7 +206,8 @@ def main():
     # --------------------------------------------------------------------------
     # SECTION 4: Annual Investment Chart
     # --------------------------------------------------------------------------
-    st.header("📅 Annual Investment by Scenario")
+    st.markdown("<br>", unsafe_allow_html=True)  # Add spacing
+    st.markdown("## 📅 Annual Investment by Scenario")
     st.caption("🖱️ Scroll to zoom • Drag to pan • Double-click to reset")
     
     fig3 = build_annual_investment_chart(
