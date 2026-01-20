@@ -201,11 +201,20 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
         },
     }
     
-    # Calculate return % for each scenario
+    # Calculate return % and housing cost for each scenario
     for name in all_values:
         v = all_values[name]
         v["return_pct"] = ((v["net_worth"] - v["capital"]) / v["capital"]) * 100 if v["capital"] > 0 else 0
         v["growth"] = v["net_worth"] - v["capital"]
+    
+    # Calculate housing cost (what you paid for the house, excluding investment)
+    # For homeowners: down payment + closing costs + interest paid + hidden costs
+    # For renter: total rent paid (but they have $0 equity)
+    total_hidden_costs = HIDDEN_COSTS * view_end_year * 12
+    all_values["30-Year Mortgage"]["housing_cost"] = DOWN_PAYMENT + CLOSING_COSTS + scenarios["30-Year Mortgage"]["total_interest"] + total_hidden_costs
+    all_values["15-Year Mortgage"]["housing_cost"] = DOWN_PAYMENT + CLOSING_COSTS + scenarios["15-Year Mortgage"]["total_interest"] + total_hidden_costs
+    all_values["5-Year Payoff"]["housing_cost"] = DOWN_PAYMENT + CLOSING_COSTS + scenarios["5-Year Payoff"]["total_interest"] + total_hidden_costs
+    all_values["Rent Only"]["housing_cost"] = scenarios["Rent Only"]["total_rent"]  # Just rent, no equity
     
     # Get values for the selected metric
     scenario_values = {}
@@ -234,13 +243,27 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
         winner_value = scenario_values[winner]
         # For "behind" calculation, use ROI difference (percentage points)
         winner_roi = all_values[winner]["return_pct"]
+        winner_housing_cost = None
         behind_is_percentage = True
+    elif metric_choice == "Home Equity":
+        # For Home Equity, rank homeowners by LOWEST housing cost (best deal wins)
+        # Rent Only always last (no equity)
+        homeowners = [(n, v) for n, v in all_values.items() if n != "Rent Only"]
+        sorted_by_cost = sorted(homeowners, key=lambda x: x[1]["housing_cost"], reverse=False)  # Lowest first
+        rankings = {name: rank + 1 for rank, (name, _) in enumerate(sorted_by_cost)}
+        rankings["Rent Only"] = 4  # Always last - no equity
+        winner = sorted_by_cost[0][0]
+        winner_value = scenario_values[winner]
+        winner_housing_cost = all_values[winner]["housing_cost"]
+        winner_roi = None
+        behind_is_percentage = False
     else:
         sorted_scenarios = sorted(scenario_values.items(), key=lambda x: x[1], reverse=True)
         rankings = {name: rank + 1 for rank, (name, _) in enumerate(sorted_scenarios)}
         winner = sorted_scenarios[0][0]
         winner_value = sorted_scenarios[0][1]
-        winner_roi = None  # Not needed for other metrics
+        winner_roi = None
+        winner_housing_cost = None
         behind_is_percentage = False
     
     def build_details(name: str, metric: str) -> list:
@@ -257,9 +280,9 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
             details.append(("Return", return_pct, "#4ade80" if return_pct > 0 else "#ef4444"))
         
         elif metric == "Home Equity":
-            # Show net worth, stocks
-            details.append(("Net Worth", v["net_worth"], "#9ca3af"))
-            details.append(("Stocks", v["stocks"], "#60a5fa"))
+            # Show cost of house (winner = lowest cost), then net worth
+            details.append(("Cost of House", v["housing_cost"], "#ef4444" if name != "Rent Only" else "#9ca3af"))
+            details.append(("Net Worth", v["net_worth"], "#60a5fa"))
         
         elif metric == "Stocks Value":
             # Show capital invested, gain
@@ -289,11 +312,16 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
             st.markdown(f'<div style="text-align: center; color: #6b7280; font-size: 11px; margin-top: 4px;">Wins {pct:.1f}% in {total} scenarios</div>', unsafe_allow_html=True)
     
     # Helper to calculate "behind" amount
-    # For Total Cash Invested, use ROI difference (percentage points behind in return)
     def get_behind_amount(scenario_name):
         if metric_choice == "Total Cash Invested":
             # Return the ROI difference (percentage points)
             return winner_roi - all_values[scenario_name]["return_pct"]
+        elif metric_choice == "Home Equity":
+            # For Home Equity, "behind" = how much MORE you paid vs winner (lower cost wins)
+            # Rent Only shows their total rent as "behind" since they have $0 equity
+            if scenario_name == "Rent Only":
+                return all_values[scenario_name]["housing_cost"]  # Total rent paid
+            return all_values[scenario_name]["housing_cost"] - winner_housing_cost
         else:
             return winner_value - scenario_values[scenario_name]
     
