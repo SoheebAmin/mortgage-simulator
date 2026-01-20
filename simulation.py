@@ -1,0 +1,291 @@
+"""
+SIMULATION.PY - Core simulation engine for mortgage scenarios
+
+=============================================================================
+AI ASSISTANT GUIDE - WHEN TO MODIFY THIS FILE:
+=============================================================================
+- Changing how mortgage payments are calculated
+- Modifying investment growth logic
+- Adding new scenario types (add to _simulate_scenario())
+- Implementing strategy changes at certain years (modify the month loop)
+- Adding new metrics to track (add to results dict)
+- Changing how rent/budget evolves over time
+
+KEY FUNCTIONS:
+- run_simulation(): Main entry point, returns DataFrame + final state
+- get_annual_return(): Determines market return for a given year
+- _simulate_scenario(): Per-scenario logic (mortgage, rent, invest)
+=============================================================================
+"""
+
+import pandas as pd
+from config import (
+    HOME_VALUE_START, DOWN_PAYMENT, CLOSING_COSTS, LOAN_AMOUNT,
+    RATE_30YR, RATE_15YR, PMT_30YR, PMT_15YR,
+    HIDDEN_COSTS, RENTER_INSURANCE, MONTHS, START_YEAR,
+    SP500_HISTORICAL, HISTORICAL_AVG
+)
+
+
+def get_annual_return(year: int, market_mode: str, annual_invest_return: float, historical_scale: float) -> float:
+    """
+    Get the annual investment return for a simulation year (2026-2055).
+    
+    Args:
+        year: Simulation year (2026-2055)
+        market_mode: "Flat Assumption" or "Historical Mapping"
+        annual_invest_return: The flat rate (decimal) from slider
+        historical_scale: Multiplier to scale historical returns to match slider average
+    
+    Returns:
+        Annual return as decimal (e.g., 0.104 for 10.4%)
+    
+    MODIFICATION GUIDE:
+    - To add new market modes, add elif branches here
+    - To implement "strategy change at year X", check year parameter
+    """
+    if market_mode == "Flat Assumption":
+        return annual_invest_return
+    else:
+        # Historical Mapping: 2026 -> 1995, 2027 -> 1996, etc.
+        historical_year = 1995 + (year - 2026)
+        if historical_year in SP500_HISTORICAL:
+            return (SP500_HISTORICAL[historical_year] / 100) * historical_scale
+        else:
+            return annual_invest_return  # Fallback
+
+
+def get_monthly_return(year: int, market_mode: str, annual_invest_return: float, historical_scale: float) -> float:
+    """Convert annual return to monthly compounding rate."""
+    annual = get_annual_return(year, market_mode, annual_invest_return, historical_scale)
+    return (1 + annual)**(1/12) - 1
+
+
+def run_simulation(
+    market_mode: str,
+    annual_invest_return: float,
+    historical_scale: float,
+    annual_home_appreciation: float,
+    initial_rent: float,
+    annual_rent_increase: float,
+    monthly_budget_base: float,
+    annual_budget_increase: float
+) -> tuple[pd.DataFrame, dict, float]:
+    """
+    Run the full 30-year simulation for all scenarios.
+    
+    Args:
+        market_mode: "Flat Assumption" or "Historical Mapping"
+        annual_invest_return: Expected annual market return (decimal)
+        historical_scale: Scale factor for historical mapping mode
+        annual_home_appreciation: Annual home value increase (decimal)
+        initial_rent: Starting monthly rent for Rent Only scenario
+        annual_rent_increase: Annual rent increase rate (decimal)
+        monthly_budget_base: Starting monthly housing/investment budget
+        annual_budget_increase: Annual budget growth rate (decimal)
+    
+    Returns:
+        Tuple of (results_df, final_scenarios_dict, final_home_value)
+    
+    MODIFICATION GUIDE:
+    - To add a new scenario: Add to scenarios dict and add processing block in loop
+    - To track new metrics: Add fields to scenarios dict and results list
+    - To implement year-based strategy changes: Add conditionals in the month loop
+    """
+    
+    # Initialize scenario state
+    # Each scenario tracks: invested (portfolio value), balance (mortgage remaining),
+    # total_invested (cumulative contributions), total_interest (interest paid)
+    scenarios = {
+        "30-Year Mortgage": {
+            "invested": 0,
+            "balance": LOAN_AMOUNT,
+            "rate": RATE_30YR / 12,
+            "pmt": PMT_30YR,
+            "total_invested": 0,
+            "total_interest": 0
+        },
+        "15-Year Mortgage": {
+            "invested": 0,
+            "balance": LOAN_AMOUNT,
+            "rate": RATE_15YR / 12,
+            "pmt": PMT_15YR,
+            "total_invested": 0,
+            "total_interest": 0
+        },
+        "5-Year Payoff": {
+            "invested": 0,
+            "balance": LOAN_AMOUNT,
+            "rate": RATE_15YR / 12,
+            "pmt": PMT_15YR,  # Base payment (pays extra from budget)
+            "total_invested": 0,
+            "total_interest": 0
+        },
+        "Rent Only": {
+            "invested": DOWN_PAYMENT + CLOSING_COSTS,  # Starts with down payment invested
+            "rent": initial_rent,
+            "renter_ins": RENTER_INSURANCE,
+            "total_invested": DOWN_PAYMENT + CLOSING_COSTS,
+            "total_rent": 0
+        }
+    }
+    
+    results = []
+    current_home_value = HOME_VALUE_START
+    current_budget = monthly_budget_base
+    monthly_home_appreciation = (1 + annual_home_appreciation)**(1/12) - 1
+    
+    # ==========================================================================
+    # MAIN SIMULATION LOOP - 360 months (30 years)
+    # ==========================================================================
+    for m in range(1, MONTHS + 1):
+        # Calculate current simulation year (2026 for months 1-12, etc.)
+        current_year = START_YEAR + ((m - 1) // 12) + 1
+        
+        # Get this year's market return (varies in Historical Mapping mode)
+        monthly_return = get_monthly_return(
+            current_year, market_mode, annual_invest_return, historical_scale
+        )
+        
+        # Budget increases annually (at start of each new year after year 1)
+        if m % 12 == 1 and m > 1:
+            current_budget *= (1 + annual_budget_increase)
+        
+        month_budget = current_budget
+        current_home_value *= (1 + monthly_home_appreciation)
+        
+        # ----------------------------------------------------------------------
+        # SCENARIO 1: 30-Year Mortgage
+        # Standard mortgage payment, invests the difference
+        # ----------------------------------------------------------------------
+        s = scenarios["30-Year Mortgage"]
+        if s["balance"] > 0:
+            interest = s["balance"] * s["rate"]
+            s["total_interest"] += interest
+            principal = min(s["balance"], s["pmt"] - interest)
+            s["balance"] -= principal
+            housing_cost = s["pmt"] + HIDDEN_COSTS
+        else:
+            housing_cost = HIDDEN_COSTS  # Mortgage paid off
+        
+        investable = month_budget - housing_cost
+        if investable > 0:
+            s["total_invested"] += investable
+        s["invested"] = (s["invested"] + max(0, investable)) * (1 + monthly_return)
+        
+        # ----------------------------------------------------------------------
+        # SCENARIO 2: 15-Year Mortgage
+        # Standard 15-year payment, invests the difference
+        # ----------------------------------------------------------------------
+        s = scenarios["15-Year Mortgage"]
+        if s["balance"] > 0:
+            interest = s["balance"] * s["rate"]
+            s["total_interest"] += interest
+            principal = min(s["balance"], s["pmt"] - interest)
+            s["balance"] -= principal
+            housing_cost = s["pmt"] + HIDDEN_COSTS
+        else:
+            housing_cost = HIDDEN_COSTS  # Mortgage paid off
+        
+        investable = month_budget - housing_cost
+        if investable > 0:
+            s["total_invested"] += investable
+        s["invested"] = (s["invested"] + max(0, investable)) * (1 + monthly_return)
+        
+        # ----------------------------------------------------------------------
+        # SCENARIO 3: 5-Year Payoff (Aggressive)
+        # Uses ALL available budget to pay mortgage, then invests everything
+        # ----------------------------------------------------------------------
+        s = scenarios["5-Year Payoff"]
+        if s["balance"] > 0:
+            interest = s["balance"] * s["rate"]
+            s["total_interest"] += interest
+            # Use ALL available budget (minus hidden costs) to pay down mortgage
+            max_toward_mortgage = month_budget - HIDDEN_COSTS
+            principal = min(s["balance"], max_toward_mortgage - interest)
+            s["balance"] -= principal
+            housing_cost = interest + principal + HIDDEN_COSTS
+        else:
+            housing_cost = HIDDEN_COSTS  # Mortgage paid off
+        
+        investable = month_budget - housing_cost
+        if investable > 0:
+            s["total_invested"] += investable
+        s["invested"] = (s["invested"] + max(0, investable)) * (1 + monthly_return)
+        
+        # ----------------------------------------------------------------------
+        # SCENARIO 4: Rent Only
+        # No mortgage, invests what's left after rent
+        # May need to liquidate investments if rent exceeds budget
+        # ----------------------------------------------------------------------
+        s = scenarios["Rent Only"]
+        if m % 12 == 1 and m > 1:
+            s["rent"] *= (1 + annual_rent_increase)
+        
+        housing_cost = s["rent"] + s["renter_ins"]
+        s["total_rent"] += housing_cost
+        investable = month_budget - housing_cost
+        
+        if investable >= 0:
+            # Can afford rent, invest the rest
+            s["total_invested"] += investable
+            s["invested"] = (s["invested"] + investable) * (1 + monthly_return)
+        else:
+            # Rent exceeds budget - must liquidate investments!
+            shortfall = abs(investable)
+            s["total_invested"] -= shortfall
+            s["invested"] = s["invested"] * (1 + monthly_return) - shortfall
+            if s["invested"] < 0:
+                s["invested"] = 0  # Can't go negative
+        
+        # ----------------------------------------------------------------------
+        # YEARLY SNAPSHOT (every 12 months)
+        # ----------------------------------------------------------------------
+        if m % 12 == 0:
+            year = m // 12
+            results.append({
+                "Year": START_YEAR + year,
+                "Home Value": current_home_value,
+                # 30-Year Mortgage
+                "30-Year Mortgage": (current_home_value - scenarios["30-Year Mortgage"]["balance"]) + scenarios["30-Year Mortgage"]["invested"],
+                "30yr_equity": current_home_value - scenarios["30-Year Mortgage"]["balance"],
+                "30yr_invested": scenarios["30-Year Mortgage"]["invested"],
+                "30yr_capital": scenarios["30-Year Mortgage"]["total_invested"],
+                # 15-Year Mortgage
+                "15-Year Mortgage": (current_home_value - scenarios["15-Year Mortgage"]["balance"]) + scenarios["15-Year Mortgage"]["invested"],
+                "15yr_equity": current_home_value - scenarios["15-Year Mortgage"]["balance"],
+                "15yr_invested": scenarios["15-Year Mortgage"]["invested"],
+                "15yr_capital": scenarios["15-Year Mortgage"]["total_invested"],
+                # 5-Year Payoff
+                "5-Year Payoff": (current_home_value - scenarios["5-Year Payoff"]["balance"]) + scenarios["5-Year Payoff"]["invested"],
+                "5yr_equity": current_home_value - scenarios["5-Year Payoff"]["balance"],
+                "5yr_invested": scenarios["5-Year Payoff"]["invested"],
+                "5yr_capital": scenarios["5-Year Payoff"]["total_invested"],
+                # Rent Only
+                "Rent Only": scenarios["Rent Only"]["invested"],
+                "rent_invested": scenarios["Rent Only"]["invested"],
+                "rent_capital": scenarios["Rent Only"]["total_invested"],
+            })
+    
+    # Add starting point (Year 0 / 2025)
+    results.insert(0, {
+        "Year": START_YEAR,
+        "Home Value": HOME_VALUE_START,
+        "30-Year Mortgage": DOWN_PAYMENT,
+        "30yr_equity": DOWN_PAYMENT,
+        "30yr_invested": 0,
+        "30yr_capital": 0,
+        "15-Year Mortgage": DOWN_PAYMENT,
+        "15yr_equity": DOWN_PAYMENT,
+        "15yr_invested": 0,
+        "15yr_capital": 0,
+        "5-Year Payoff": DOWN_PAYMENT,
+        "5yr_equity": DOWN_PAYMENT,
+        "5yr_invested": 0,
+        "5yr_capital": 0,
+        "Rent Only": DOWN_PAYMENT + CLOSING_COSTS,
+        "rent_invested": DOWN_PAYMENT + CLOSING_COSTS,
+        "rent_capital": DOWN_PAYMENT + CLOSING_COSTS,
+    })
+    
+    return pd.DataFrame(results), scenarios, current_home_value

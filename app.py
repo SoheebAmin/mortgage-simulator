@@ -1,0 +1,189 @@
+"""
+APP.PY - Main entry point for the Mortgage Calculator Streamlit app
+
+=============================================================================
+AI ASSISTANT GUIDE - THIS FILE OVERVIEW:
+=============================================================================
+This is the main orchestration file. It:
+1. Sets up the Streamlit page config
+2. Renders the sidebar (ui_sidebar.py)
+3. Runs the simulation (simulation.py)
+4. Composes the main page layout using charts and components
+
+WHEN TO MODIFY THIS FILE:
+- Changing the overall page layout or section order
+- Adding new major sections to the app
+- Modifying which components appear where
+
+FOR OTHER CHANGES, LOOK IN:
+- config.py: Constants, rates, defaults, colors
+- simulation.py: Core calculation logic
+- ui_sidebar.py: Sidebar controls
+- ui_charts.py: Chart appearance and data
+- ui_components.py: Cards, insights, tables
+=============================================================================
+
+FILE STRUCTURE SUMMARY:
+├── config.py          - All constants and configuration
+├── simulation.py      - Core simulation engine
+├── ui_sidebar.py      - Sidebar controls (returns UserInputs)
+├── ui_charts.py       - Plotly chart builders
+├── ui_components.py   - UI components (cards, insights, tables)
+└── app.py             - THIS FILE (main entry point)
+=============================================================================
+"""
+
+import streamlit as st
+
+# Page config must be first Streamlit command
+st.set_page_config(
+    page_title="Mortgage vs Investment Calculator",
+    page_icon="🏠",
+    layout="wide"
+)
+
+# Now import everything else
+from simulation import run_simulation
+from ui_sidebar import render_sidebar
+from ui_charts import (
+    build_main_comparison_chart,
+    build_capital_vs_value_chart,
+    build_annual_investment_chart,
+    INTERACTIVE_CHART_CONFIG,
+    STATIC_CHART_CONFIG
+)
+from ui_components import (
+    render_header,
+    render_winner_cards,
+    render_key_insights,
+    render_capital_breakdown_table,
+    render_fixed_parameters,
+    render_historical_mapping_table
+)
+
+
+def main():
+    """Main application entry point."""
+    
+    # ==========================================================================
+    # SIDEBAR - User Inputs
+    # ==========================================================================
+    inputs = render_sidebar()
+    
+    # ==========================================================================
+    # RUN SIMULATION
+    # ==========================================================================
+    df, scenarios, final_home_value = run_simulation(
+        market_mode=inputs.market_mode,
+        annual_invest_return=inputs.annual_invest_return,
+        historical_scale=inputs.historical_scale,
+        annual_home_appreciation=inputs.annual_home_appreciation,
+        initial_rent=inputs.initial_rent,
+        annual_rent_increase=inputs.annual_rent_increase,
+        monthly_budget_base=inputs.monthly_budget_base,
+        annual_budget_increase=inputs.annual_budget_increase
+    )
+    
+    # ==========================================================================
+    # MAIN CONTENT
+    # ==========================================================================
+    render_header()
+    
+    # --------------------------------------------------------------------------
+    # SECTION 1: Main Comparison Chart
+    # --------------------------------------------------------------------------
+    st.header("📈 Comparison Over 30 Years")
+    
+    # Chart controls
+    col_left, col_right = st.columns([1, 1])
+    
+    with col_left:
+        st.markdown("##### 📊 Metric & View")
+        ctrl_cols = st.columns([2, 1])
+        with ctrl_cols[0]:
+            metric_choice = st.radio(
+                "Metric:",
+                ["Net Worth", "Home Equity", "Stocks Value", "Total Cash Invested"],
+                horizontal=False,
+                label_visibility="collapsed"
+            )
+        with ctrl_cols[1]:
+            view_mode = st.radio(
+                "View:",
+                ["Total", "Yearly"],
+                horizontal=False
+            )
+    
+    with col_right:
+        st.markdown("##### 📈 Scenarios")
+        sc_cols = st.columns(4)
+        show_30yr = sc_cols[0].checkbox("30-Yr", value=True)
+        show_15yr = sc_cols[1].checkbox("15-Yr", value=True)
+        show_5yr = sc_cols[2].checkbox("5-Yr", value=True)
+        show_rent = sc_cols[3].checkbox("Rent", value=True)
+        st.caption("🖱️ Scroll to zoom • Drag to pan • Double-click to reset")
+    
+    # Build list of scenarios to show
+    scenarios_to_show = []
+    if show_30yr:
+        scenarios_to_show.append("30-Year Mortgage")
+    if show_15yr:
+        scenarios_to_show.append("15-Year Mortgage")
+    if show_5yr:
+        scenarios_to_show.append("5-Year Payoff")
+    if show_rent:
+        scenarios_to_show.append("Rent Only")
+    
+    if not scenarios_to_show:
+        st.warning("Please select at least one scenario to display.")
+    else:
+        # Build and display main chart
+        fig = build_main_comparison_chart(df, metric_choice, view_mode, scenarios_to_show)
+        st.plotly_chart(fig, use_container_width=True, config=INTERACTIVE_CHART_CONFIG)
+    
+    # --------------------------------------------------------------------------
+    # SECTION 2: Winner Cards
+    # --------------------------------------------------------------------------
+    render_winner_cards(df, scenarios)
+    
+    # --------------------------------------------------------------------------
+    # SECTION 3: Capital Invested vs Final Value
+    # --------------------------------------------------------------------------
+    st.header("💰 Capital Invested vs Final Value")
+    
+    capital_df = render_capital_breakdown_table(scenarios, final_home_value)
+    
+    fig2 = build_capital_vs_value_chart(capital_df)
+    st.plotly_chart(fig2, use_container_width=True, config=STATIC_CHART_CONFIG)
+    
+    st.subheader("📋 Detailed Breakdown")
+    # Table already rendered by render_capital_breakdown_table above
+    
+    # --------------------------------------------------------------------------
+    # SECTION 4: Annual Investment Chart
+    # --------------------------------------------------------------------------
+    st.header("📅 Annual Investment by Scenario")
+    st.caption("🖱️ Scroll to zoom • Drag to pan • Double-click to reset")
+    
+    fig3 = build_annual_investment_chart(
+        inputs.monthly_budget_base,
+        inputs.annual_budget_increase,
+        inputs.initial_rent,
+        inputs.annual_rent_increase
+    )
+    st.plotly_chart(fig3, use_container_width=True, config=INTERACTIVE_CHART_CONFIG)
+    
+    # --------------------------------------------------------------------------
+    # SECTION 5: Key Insights
+    # --------------------------------------------------------------------------
+    render_key_insights(df, inputs.market_return, inputs.monthly_budget_base)
+    
+    # --------------------------------------------------------------------------
+    # SECTION 6: Reference Information
+    # --------------------------------------------------------------------------
+    render_fixed_parameters(inputs.monthly_budget_base, inputs.budget_increase)
+    render_historical_mapping_table(inputs.market_mode, inputs.market_return, inputs.historical_scale)
+
+
+if __name__ == "__main__":
+    main()
