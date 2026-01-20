@@ -62,14 +62,18 @@ def get_annual_return(
     elif market_mode == "Historical Random" and shuffled_returns:
         # Historical Random: Use pre-shuffled returns + additive shift
         if year in shuffled_returns:
-            return (shuffled_returns[year] / 100) + historical_shift
+            raw_return = shuffled_returns[year] / 100
+            adjusted_return = raw_return + historical_shift
+            return adjusted_return
         else:
             return annual_invest_return  # Fallback
     else:
         # Historical Mapping: 2026 -> 1995, 2027 -> 1996, etc.
         historical_year = 1995 + (year - 2026)
         if historical_year in SP500_HISTORICAL:
-            return (SP500_HISTORICAL[historical_year] / 100) + historical_shift
+            raw_return = SP500_HISTORICAL[historical_year] / 100
+            adjusted_return = raw_return + historical_shift
+            return adjusted_return
         else:
             return annual_invest_return  # Fallback
 
