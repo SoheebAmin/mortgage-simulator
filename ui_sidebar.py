@@ -146,12 +146,15 @@ def render_sidebar() -> UserInputs:
     st.sidebar.subheader("Rent Assumptions (Scenario 4)")
     
     s = SLIDER_DEFAULTS["initial_rent"]
-    initial_rent = st.sidebar.slider(
+    rent_options = [f"${x:,}" for x in range(s["min"], s["max"] + 1, s["step"])]
+    rent_default = f"${s['default']:,}"
+    initial_rent_str = st.sidebar.select_slider(
         "Initial Monthly Rent",
-        min_value=s["min"], max_value=s["max"], value=s["default"], step=s["step"],
+        options=rent_options,
+        value=rent_default,
         help="Market rate for a 4BR ~3,800 sq ft in Oakville, MO"
     )
-    st.sidebar.caption(f"**${initial_rent:,}/month**")
+    initial_rent = int(initial_rent_str.replace("$", "").replace(",", ""))
     
     s = SLIDER_DEFAULTS["rent_increase"]
     rent_increase = st.sidebar.slider(
@@ -172,12 +175,19 @@ def render_sidebar() -> UserInputs:
     
     st.sidebar.caption(f"Min: ${min_annual:,}/yr (covers 15-yr mortgage + costs)")
     
-    annual_budget = st.sidebar.slider(
+    # Round min to nearest 1000 for cleaner slider
+    min_annual_rounded = ((min_annual // 1000) + 1) * 1000  # Round up to next 1000
+    budget_options = [f"${x:,}" for x in range(min_annual_rounded, max_annual + 1, 1000)]
+    budget_default = f"${((default_annual // 1000) * 1000):,}"  # Round to nearest 1000
+    
+    annual_budget_str = st.sidebar.select_slider(
         "Annual Budget",
-        min_value=min_annual, max_value=max_annual, value=default_annual, step=1000,
-        help=f"Total cash available for housing OR investment per year. Default ${default_annual:,} is your 5-year aggressive payoff amount."
+        options=budget_options,
+        value=budget_default,
+        help=f"Total cash available for housing OR investment per year. Default ~${default_annual:,} is your 5-year aggressive payoff amount."
     )
-    st.sidebar.caption(f"**${annual_budget:,}/year** (${annual_budget/12:,.0f}/month)")
+    annual_budget = int(annual_budget_str.replace("$", "").replace(",", ""))
+    st.sidebar.caption(f"= ${annual_budget/12:,.0f}/month")
     monthly_budget_base = annual_budget / 12  # Convert to monthly for simulation
     
     s = SLIDER_DEFAULTS["budget_increase"]
@@ -193,17 +203,19 @@ def render_sidebar() -> UserInputs:
     with st.sidebar.expander("🔧 Advanced: Post-Payoff Budget"):
         st.caption("After mortgage is paid off, use a different annual budget")
         
-        min_post_payoff_annual = int(929 * 12)  # ~$11,148/year for remaining home costs
+        min_post_payoff_annual = 12000  # ~$12k/year for remaining home costs (rounded)
         
-        post_payoff_annual = st.slider(
+        post_payoff_options = [f"${x:,}" for x in range(min_post_payoff_annual, max_annual + 1, 1000)]
+        post_payoff_default = annual_budget_str  # Default: same as main budget
+        
+        post_payoff_annual_str = st.select_slider(
             "Post-Payoff Annual Budget",
-            min_value=min_post_payoff_annual,
-            max_value=max_annual,
-            value=annual_budget,  # Default: same as main budget
-            step=1000,
+            options=post_payoff_options,
+            value=post_payoff_default if post_payoff_default in post_payoff_options else post_payoff_options[-1],
             help="Annual budget available for investment after mortgage is paid off. Remaining home costs (~$11k/yr: taxes, insurance, repairs, HOA) are deducted first, rest goes to investment."
         )
-        st.caption(f"**${post_payoff_annual:,}/year** (${post_payoff_annual/12:,.0f}/month)")
+        post_payoff_annual = int(post_payoff_annual_str.replace("$", "").replace(",", ""))
+        st.caption(f"= ${post_payoff_annual/12:,.0f}/month")
         post_payoff_budget = post_payoff_annual / 12  # Convert to monthly for simulation
         
         post_payoff_budget_increase = st.slider(
