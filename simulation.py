@@ -93,7 +93,7 @@ def get_monthly_return(
 def run_simulation(
     market_mode: str,
     annual_invest_return: float,
-    historical_scale: float,
+    historical_scale: float,  # This is the SHIFT value (e.g., -0.204 for -10% target from 10.4% avg)
     annual_home_appreciation: float,
     initial_rent: float,
     annual_rent_increase: float,

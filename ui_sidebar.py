@@ -104,23 +104,36 @@ def render_sidebar() -> UserInputs:
         
         col1, col2 = st.sidebar.columns([3, 1])
         with col1:
-            st.caption("Shuffled historical returns")
+            st.caption("Historic years shuffled randomly")
         with col2:
-            if st.button("🔀", help="Historic years shuffled randomly"):
+            if st.button("🔀", help="Reshuffle"):
                 st.session_state.random_seed = random.randint(0, 999999)
-                st.rerun()
+                # Clear any cached shuffled_returns
+                if "shuffled_returns" in st.session_state:
+                    del st.session_state["shuffled_returns"]
         
-        # Generate shuffled returns using the seed
-        random.seed(st.session_state.random_seed)
-        historical_years = list(SP500_HISTORICAL.keys())
-        shuffled_years = historical_years.copy()
-        random.shuffle(shuffled_years)
+        # Generate or retrieve shuffled returns
+        current_seed = st.session_state.random_seed
         
-        # Map: simulation year (2026-2055) -> shuffled historical year's return
-        shuffled_returns = {}
-        for i, sim_year in enumerate(range(2026, 2056)):
-            hist_year = shuffled_years[i]
-            shuffled_returns[sim_year] = SP500_HISTORICAL[hist_year]
+        # Check if we need to regenerate (seed changed or not in session)
+        if ("shuffled_returns" not in st.session_state or 
+            st.session_state.get("shuffled_seed") != current_seed):
+            
+            random.seed(current_seed)
+            historical_years = list(SP500_HISTORICAL.keys())
+            shuffled_years = historical_years.copy()
+            random.shuffle(shuffled_years)
+            
+            # Map: simulation year (2026-2055) -> shuffled historical year's return
+            new_shuffled = {}
+            for i, sim_year in enumerate(range(2026, 2056)):
+                hist_year = shuffled_years[i]
+                new_shuffled[sim_year] = SP500_HISTORICAL[hist_year]
+            
+            st.session_state.shuffled_returns = new_shuffled
+            st.session_state.shuffled_seed = current_seed
+        
+        shuffled_returns = st.session_state.shuffled_returns
     
     s = SLIDER_DEFAULTS["market_return"]
     market_return = st.sidebar.slider(

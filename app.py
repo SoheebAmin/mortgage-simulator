@@ -72,6 +72,17 @@ def main():
     # ==========================================================================
     # RUN SIMULATION
     # ==========================================================================
+    # DEBUG: Show simulation parameters (remove after fixing)
+    if inputs.market_mode != "Flat Assumption":
+        st.caption(f"🔧 DEBUG: slider={inputs.market_return}%, shift={inputs.historical_scale:.4f}, mode={inputs.market_mode}")
+        if inputs.shuffled_returns:
+            # Show first 3 years' raw values to verify shuffle is working
+            sample = [(y, inputs.shuffled_returns[y]) for y in [2026, 2027, 2028]]
+            st.caption(f"Raw shuffled: {sample}")
+            # Show what they become after shift
+            adjusted = [(y, v + inputs.historical_scale * 100) for y, v in sample]
+            st.caption(f"After shift: {[(y, f'{v:.1f}%') for y, v in adjusted]}")
+    
     df_full, scenarios, final_home_value = run_simulation(
         market_mode=inputs.market_mode,
         annual_invest_return=inputs.annual_invest_return,
