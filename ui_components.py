@@ -140,7 +140,7 @@ def render_scenario_card(
     # Fixed height ensures all cards are same size (not min-height)
     st.markdown(f"""
     <div style="background: {style['bg']}; padding: 15px; border-radius: 12px; border: 2px solid {style['border']}; height: 200px; box-sizing: border-box;">
-        <div style="color: {style['title_color']}; font-size: 12px; font-weight: 600; margin-bottom: 2px;">{style['medal']} {name}</div>
+        <div style="color: {style['title_color']}; font-size: 12px; font-weight: 600; margin-bottom: 2px;">{name}</div>
         <div style="color: {style['label_color']}; font-size: 10px; margin-bottom: 4px;">{metric_label}</div>
         <div style="color: {style['value_color']}; font-size: 28px; font-weight: 700; margin-bottom: 8px;">{main_display}</div>
         <div style="color: {style['rank_color']}; font-size: 12px; font-weight: 600; margin-bottom: 6px;">{style['rank_text']}</div>
