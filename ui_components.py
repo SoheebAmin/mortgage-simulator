@@ -75,29 +75,66 @@ def render_scenario_card(
         else:
             details_html += f'<div style="color: {color}; font-size: 12px;">{label}: {value}</div>'
     
-    if rank == 1:
-        # Winner card - green gradient
-        st.markdown(f"""
-        <div style="background: linear-gradient(135deg, #1a472a 0%, #2d5a3d 100%); padding: 15px; border-radius: 12px; border: 2px solid #4ade80;">
-            <div style="color: #4ade80; font-size: 12px; font-weight: 600; margin-bottom: 2px;">🏆 {name}</div>
-            <div style="color: #6b7280; font-size: 10px; margin-bottom: 4px;">{metric_label}</div>
-            <div style="color: white; font-size: 28px; font-weight: 700; margin-bottom: 8px;">{main_display}</div>
-            <div style="color: #4ade80; font-size: 13px; font-weight: 600; margin-bottom: 6px;">WINNER</div>
-            {details_html}
-        </div>
-        """, unsafe_allow_html=True)
-    else:
-        # Non-winner card - dark gray
-        rank_color = "#c0c0c0" if rank == 2 else "#cd7f32" if rank == 3 else "#9ca3af"
-        st.markdown(f"""
-        <div style="background: #1f2937; padding: 15px; border-radius: 12px; border: 1px solid #374151;">
-            <div style="color: #9ca3af; font-size: 12px; font-weight: 600; margin-bottom: 2px;">{name}</div>
-            <div style="color: #6b7280; font-size: 10px; margin-bottom: 4px;">{metric_label}</div>
-            <div style="color: white; font-size: 28px; font-weight: 700; margin-bottom: 8px;">{main_display}</div>
-            <div style="color: {rank_color}; font-size: 12px; font-weight: 500; margin-bottom: 6px;">{RANK_LABELS[rank]} → {behind_display} behind</div>
-            {details_html}
-        </div>
-        """, unsafe_allow_html=True)
+    # Define rank-based styling
+    # 1st: Gold, 2nd: Silver, 3rd: Bronze, 4th: Red (loser)
+    rank_styles = {
+        1: {
+            "bg": "linear-gradient(135deg, #92702b 0%, #c9a227 50%, #92702b 100%)",
+            "border": "#ffd700",
+            "title_color": "#1a1a1a",
+            "label_color": "#3d3d3d",
+            "value_color": "#1a1a1a",
+            "rank_text": "🏆 WINNER",
+            "rank_color": "#1a1a1a",
+            "detail_color": "#2d2d2d",
+            "medal": "🏆"
+        },
+        2: {
+            "bg": "linear-gradient(135deg, #5a5a5a 0%, #a8a8a8 50%, #5a5a5a 100%)",
+            "border": "#c0c0c0",
+            "title_color": "#1a1a1a",
+            "label_color": "#3d3d3d",
+            "value_color": "#1a1a1a",
+            "rank_text": f"🥈 2nd → {behind_display} behind",
+            "rank_color": "#2d2d2d",
+            "detail_color": "#2d2d2d",
+            "medal": "🥈"
+        },
+        3: {
+            "bg": "linear-gradient(135deg, #6b4423 0%, #cd7f32 50%, #6b4423 100%)",
+            "border": "#cd7f32",
+            "title_color": "#1a1a1a",
+            "label_color": "#3d3d3d",
+            "value_color": "#1a1a1a",
+            "rank_text": f"🥉 3rd → {behind_display} behind",
+            "rank_color": "#2d2d2d",
+            "detail_color": "#2d2d2d",
+            "medal": "🥉"
+        },
+        4: {
+            "bg": "linear-gradient(135deg, #4a1a1a 0%, #8b2525 50%, #4a1a1a 100%)",
+            "border": "#dc2626",
+            "title_color": "#fecaca",
+            "label_color": "#f87171",
+            "value_color": "#ffffff",
+            "rank_text": f"4th → {behind_display} behind",
+            "rank_color": "#fca5a5",
+            "detail_color": "#fca5a5",
+            "medal": ""
+        }
+    }
+    
+    style = rank_styles[rank]
+    
+    st.markdown(f"""
+    <div style="background: {style['bg']}; padding: 15px; border-radius: 12px; border: 2px solid {style['border']};">
+        <div style="color: {style['title_color']}; font-size: 12px; font-weight: 600; margin-bottom: 2px;">{style['medal']} {name}</div>
+        <div style="color: {style['label_color']}; font-size: 10px; margin-bottom: 4px;">{metric_label}</div>
+        <div style="color: {style['value_color']}; font-size: 28px; font-weight: 700; margin-bottom: 8px;">{main_display}</div>
+        <div style="color: {style['rank_color']}; font-size: 12px; font-weight: 600; margin-bottom: 6px;">{style['rank_text']}</div>
+        <div style="color: {style['detail_color']};">{details_html}</div>
+    </div>
+    """, unsafe_allow_html=True)
 
 
 def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 30, metric_choice: str = "Net Worth", monte_carlo_results: dict = None):
