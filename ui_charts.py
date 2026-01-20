@@ -174,13 +174,14 @@ def build_main_comparison_chart(
     return fig
 
 
-def build_capital_vs_value_chart(capital_df: pd.DataFrame) -> go.Figure:
+def build_capital_vs_value_chart(capital_df: pd.DataFrame, value_type: str = "📊 Net Worth (Stocks + Equity)") -> go.Figure:
     """
-    Build bar chart comparing capital invested vs final stock portfolio value.
+    Build bar chart comparing capital invested vs final value.
     Shows how much money was put in vs what it grew to.
     
     Args:
-        capital_df: DataFrame with columns: Scenario, Total Capital Invested, Final Investment Value
+        capital_df: DataFrame with columns: Scenario, Total Capital Invested, Final Investment Value, Home Equity
+        value_type: What to show - "📊 Net Worth (Stocks + Equity)", "📈 Stocks Only", or "🏠 Home Equity Only"
     
     Returns:
         Plotly Figure object
@@ -188,8 +189,26 @@ def build_capital_vs_value_chart(capital_df: pd.DataFrame) -> go.Figure:
     fig = go.Figure()
     
     scenarios = capital_df['Scenario'].tolist()
+    stocks = capital_df['Final Investment Value'].tolist()
+    equity = capital_df['Home Equity'].tolist()
     capital_in = capital_df['Total Capital Invested'].tolist()
-    final_value = capital_df['Final Investment Value'].tolist()
+    
+    # Determine what value to show based on selection
+    if "Stocks Only" in value_type:
+        final_value = stocks
+        value_label = "📈 Final Stocks Value"
+        bar_color = '#10b981'  # Green
+        hover_text = "Stock Portfolio"
+    elif "Home Equity" in value_type:
+        final_value = equity
+        value_label = "🏠 Home Equity"
+        bar_color = '#3b82f6'  # Blue
+        hover_text = "Home Equity"
+    else:  # Net Worth (Stocks + Equity)
+        final_value = [s + e for s, e in zip(stocks, equity)]
+        value_label = "📊 Net Worth"
+        bar_color = '#8b5cf6'  # Purple
+        hover_text = "Net Worth (Stocks + Equity)"
     
     # Create x positions for grouped bars
     x_positions = list(range(len(scenarios)))
@@ -206,26 +225,27 @@ def build_capital_vs_value_chart(capital_df: pd.DataFrame) -> go.Figure:
     ))
     
     fig.add_trace(go.Bar(
-        name='📈 Final Stock Value',
+        name=value_label,
         x=[x + bar_width/2 for x in x_positions],
         y=final_value,
         width=bar_width,
-        marker_color='#10b981',  # Green
-        hovertemplate="<b>%{customdata}</b><br>What It Grew To: $%{y:,.0f}<extra></extra>",
+        marker_color=bar_color,
+        hovertemplate=f"<b>%{{customdata}}</b><br>{hover_text}: $%{{y:,.0f}}<extra></extra>",
         customdata=scenarios
     ))
     
-    # Add gain labels on top of the green bars
+    # Add gain labels on top of the value bars
     for i, (cap, val) in enumerate(zip(capital_in, final_value)):
         gain = val - cap
         gain_pct = (gain / cap * 100) if cap > 0 else 0
+        label_color = bar_color if gain >= 0 else '#ef4444'
         fig.add_annotation(
             x=x_positions[i] + bar_width/2,
             y=val,
-            text=f"+{gain_pct:.0f}%",
+            text=f"{gain_pct:+.0f}%",
             showarrow=False,
             yshift=12,
-            font=dict(size=11, color='#10b981', weight='bold')
+            font=dict(size=11, color=label_color, weight='bold')
         )
     
     fig.update_layout(

@@ -100,7 +100,7 @@ def render_scenario_card(
         """, unsafe_allow_html=True)
 
 
-def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 30, metric_choice: str = "Net Worth"):
+def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 30, metric_choice: str = "Net Worth", monte_carlo_results: dict = None):
     """
     Render all four scenario cards in columns with rankings based on selected metric.
     
@@ -109,6 +109,7 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
         scenarios: Final scenario state dict from simulation
         view_end_year: The end year of the view range (0-30)
         metric_choice: Which metric to rank by ("Net Worth", "Home Equity", "Stocks Value", "Total Cash Invested")
+        monte_carlo_results: Optional dict with win percentages from Monte Carlo simulation
     """
     # Use the last row of the (possibly filtered) dataframe
     final_row = df.iloc[-1]
@@ -216,6 +217,13 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
     # Display label for the metric
     display_label = metric_choice
     
+    # Helper to render Monte Carlo text
+    def render_mc_text(scenario_name):
+        if monte_carlo_results:
+            pct = monte_carlo_results.get(scenario_name, 0)
+            total = monte_carlo_results.get("total_simulations", 500)
+            st.markdown(f'<div style="text-align: center; color: #6b7280; font-size: 11px; margin-top: 4px;">Wins {pct:.1f}% in {total} scenarios</div>', unsafe_allow_html=True)
+    
     with col1:
         render_scenario_card(
             "30-Year Mortgage",
@@ -226,6 +234,7 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
             build_details("30-Year Mortgage", metric_choice),
             is_percentage=is_percentage_metric
         )
+        render_mc_text("30-Year Mortgage")
     with col2:
         render_scenario_card(
             "15-Year Mortgage",
@@ -236,6 +245,7 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
             build_details("15-Year Mortgage", metric_choice),
             is_percentage=is_percentage_metric
         )
+        render_mc_text("15-Year Mortgage")
     with col3:
         render_scenario_card(
             "5-Year Payoff",
@@ -246,6 +256,7 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
             build_details("5-Year Payoff", metric_choice),
             is_percentage=is_percentage_metric
         )
+        render_mc_text("5-Year Payoff")
     with col4:
         render_scenario_card(
             "Rent Only",
@@ -256,6 +267,7 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
             build_details("Rent Only", metric_choice),
             is_percentage=is_percentage_metric
         )
+        render_mc_text("Rent Only")
 
 
 def render_key_insights(df: pd.DataFrame, market_return: float, monthly_budget_base: float):

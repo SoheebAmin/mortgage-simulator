@@ -57,8 +57,7 @@ from ui_components import (
     render_winner_cards,
     render_key_insights,
     render_capital_breakdown_table,
-    render_historical_mapping_table,
-    render_monte_carlo_results
+    render_historical_mapping_table
 )
 
 
@@ -160,38 +159,42 @@ def main():
     # SECTION 2: Winner Cards (at end of view range, based on selected metric)
     # Only shown in Total view (Yearly doesn't make sense for rankings)
     # --------------------------------------------------------------------------
+    monte_carlo_results = None
+    if inputs.market_mode == "Historical Random":
+        # Run Monte Carlo in background (500 simulations)
+        monte_carlo_results = run_monte_carlo(
+            num_simulations=500,
+            annual_invest_return=inputs.annual_invest_return,
+            historical_scale=inputs.historical_scale,
+            annual_home_appreciation=inputs.annual_home_appreciation,
+            initial_rent=inputs.initial_rent,
+            annual_rent_increase=inputs.annual_rent_increase,
+            monthly_budget_base=inputs.monthly_budget_base,
+            annual_budget_increase=inputs.annual_budget_increase,
+            view_end_year=inputs.view_end_year
+        )
+    
     if view_mode == "Total":
-        render_winner_cards(df, scenarios, inputs.view_end_year, metric_choice)
+        render_winner_cards(df, scenarios, inputs.view_end_year, metric_choice, monte_carlo_results)
     else:
         st.caption("📊 *Winner cards show cumulative totals - switch to 'Total' view to see rankings*")
-    
-    # --------------------------------------------------------------------------
-    # SECTION 2B: Monte Carlo Analysis (only in Historical Random mode)
-    # Runs 200 random shuffles and shows win percentages
-    # --------------------------------------------------------------------------
-    if inputs.market_mode == "Historical Random":
-        with st.spinner("Running Monte Carlo simulation (200 random market scenarios)..."):
-            monte_carlo_results = run_monte_carlo(
-                num_simulations=200,
-                annual_invest_return=inputs.annual_invest_return,
-                historical_scale=inputs.historical_scale,
-                annual_home_appreciation=inputs.annual_home_appreciation,
-                initial_rent=inputs.initial_rent,
-                annual_rent_increase=inputs.annual_rent_increase,
-                monthly_budget_base=inputs.monthly_budget_base,
-                annual_budget_increase=inputs.annual_budget_increase,
-                view_end_year=inputs.view_end_year
-            )
-        render_monte_carlo_results(monte_carlo_results, inputs.view_end_year)
     
     # --------------------------------------------------------------------------
     # SECTION 3: Capital Invested vs Final Value
     # --------------------------------------------------------------------------
     st.header("💰 Capital Invested vs Final Value")
     
+    # Toggle for what to show in the chart
+    value_type = st.radio(
+        "Show Final Value As:",
+        ["📊 Net Worth (Stocks + Equity)", "📈 Stocks Only", "🏠 Home Equity Only"],
+        horizontal=True,
+        help="Choose what 'Final Value' represents in the chart"
+    )
+    
     capital_df = render_capital_breakdown_table(scenarios, final_home_value)
     
-    fig2 = build_capital_vs_value_chart(capital_df)
+    fig2 = build_capital_vs_value_chart(capital_df, value_type)
     st.plotly_chart(fig2, use_container_width=True, config=STATIC_CHART_CONFIG)
     
     st.subheader("📋 Detailed Breakdown")
