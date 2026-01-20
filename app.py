@@ -43,7 +43,7 @@ st.set_page_config(
 )
 
 # Now import everything else
-from simulation import run_simulation
+from simulation import run_simulation, run_monte_carlo
 from ui_sidebar import render_sidebar
 from ui_charts import (
     build_main_comparison_chart,
@@ -57,7 +57,8 @@ from ui_components import (
     render_winner_cards,
     render_key_insights,
     render_capital_breakdown_table,
-    render_historical_mapping_table
+    render_historical_mapping_table,
+    render_monte_carlo_results
 )
 
 
@@ -163,6 +164,25 @@ def main():
         render_winner_cards(df, scenarios, inputs.view_end_year, metric_choice)
     else:
         st.caption("📊 *Winner cards show cumulative totals - switch to 'Total' view to see rankings*")
+    
+    # --------------------------------------------------------------------------
+    # SECTION 2B: Monte Carlo Analysis (only in Historical Random mode)
+    # Runs 200 random shuffles and shows win percentages
+    # --------------------------------------------------------------------------
+    if inputs.market_mode == "Historical Random":
+        with st.spinner("Running Monte Carlo simulation (200 random market scenarios)..."):
+            monte_carlo_results = run_monte_carlo(
+                num_simulations=200,
+                annual_invest_return=inputs.annual_invest_return,
+                historical_scale=inputs.historical_scale,
+                annual_home_appreciation=inputs.annual_home_appreciation,
+                initial_rent=inputs.initial_rent,
+                annual_rent_increase=inputs.annual_rent_increase,
+                monthly_budget_base=inputs.monthly_budget_base,
+                annual_budget_increase=inputs.annual_budget_increase,
+                view_end_year=inputs.view_end_year
+            )
+        render_monte_carlo_results(monte_carlo_results, inputs.view_end_year)
     
     # --------------------------------------------------------------------------
     # SECTION 3: Capital Invested vs Final Value

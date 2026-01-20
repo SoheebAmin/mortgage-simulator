@@ -19,7 +19,7 @@ import pandas as pd
 from config import (
     DOWN_PAYMENT, CLOSING_COSTS, HIDDEN_COSTS, MONTHS,
     RATE_15YR, SP500_HISTORICAL, HOME_VALUE_START,
-    PROPERTY_ADDRESS, PURCHASE_DATE
+    PROPERTY_ADDRESS, PURCHASE_DATE, SCENARIO_COLORS
 )
 
 
@@ -368,8 +368,7 @@ def render_capital_breakdown_table(scenarios: dict, final_home_value: float):
                 "Final Investment Value": s["invested"],
                 "Investment Gain": s["invested"] - s["total_invested"],
                 "Home Equity": 0,
-                "Total Interest Paid": 0,
-                "Total Rent Paid": s["total_rent"]
+                "Rent Paid": s["total_rent"]
             })
         else:
             capital_data.append({
@@ -378,8 +377,7 @@ def render_capital_breakdown_table(scenarios: dict, final_home_value: float):
                 "Final Investment Value": s["invested"],
                 "Investment Gain": s["invested"] - s["total_invested"],
                 "Home Equity": final_home_value,
-                "Total Interest Paid": s["total_interest"],
-                "Total Rent Paid": 0
+                "Rent Paid": s["total_interest"]  # Interest = "rent" (non-equity housing cost)
             })
     
     capital_df = pd.DataFrame(capital_data)
@@ -395,6 +393,61 @@ def render_capital_breakdown_table(scenarios: dict, final_home_value: float):
     return capital_df  # Return unformatted for charting
 
 
+
+
+def render_monte_carlo_results(win_percentages: dict, view_end_year: int):
+    """
+    Display Monte Carlo simulation results showing how often each scenario wins.
+    
+    Args:
+        win_percentages: Dict from run_monte_carlo() with scenario win %s
+        view_end_year: The year being compared
+    """
+    st.markdown("---")
+    st.markdown(f"### 🎲 Monte Carlo Analysis (Year {2025 + view_end_year})")
+    st.caption(f"Based on {win_percentages.get('total_simulations', 0):,} random shuffles of historical S&P 500 returns (1995-2024)")
+    
+    # Sort by win percentage
+    scenarios = ["30-Year Mortgage", "15-Year Mortgage", "5-Year Payoff", "Rent Only"]
+    sorted_scenarios = sorted(scenarios, key=lambda x: win_percentages.get(x, 0), reverse=True)
+    
+    cols = st.columns(4)
+    
+    for i, scenario in enumerate(sorted_scenarios):
+        pct = win_percentages.get(scenario, 0)
+        color = SCENARIO_COLORS.get(scenario, "#6b7280")
+        
+        with cols[i]:
+            # Trophy for highest, medal for others
+            if i == 0 and pct > 0:
+                medal = "🏆"
+            elif i == 1 and pct > 0:
+                medal = "🥈"
+            elif i == 2 and pct > 0:
+                medal = "🥉"
+            else:
+                medal = ""
+            
+            st.markdown(f"""
+            <div style="
+                background: linear-gradient(135deg, {color}15, {color}30);
+                border: 2px solid {color};
+                border-radius: 12px;
+                padding: 16px;
+                text-align: center;
+                height: 100%;
+            ">
+                <div style="font-size: 28px; font-weight: bold; color: {color};">
+                    {medal} {pct:.1f}%
+                </div>
+                <div style="font-size: 13px; color: #9ca3af; margin-top: 4px;">
+                    {scenario}
+                </div>
+                <div style="font-size: 11px; color: #6b7280; margin-top: 2px;">
+                    wins {int(pct * win_percentages.get('total_simulations', 0) / 100)} of {win_percentages.get('total_simulations', 0)} times
+                </div>
+            </div>
+            """, unsafe_allow_html=True)
 
 
 def render_historical_mapping_table(market_mode: str, market_return: float, historical_scale: float, shuffled_returns: dict = None):

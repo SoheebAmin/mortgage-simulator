@@ -19,6 +19,7 @@ KEY FUNCTIONS:
 """
 
 import pandas as pd
+import random
 from config import (
     HOME_VALUE_START, DOWN_PAYMENT, CLOSING_COSTS, LOAN_AMOUNT,
     RATE_30YR, RATE_15YR, PMT_30YR, PMT_15YR,
@@ -309,3 +310,84 @@ def run_simulation(
     })
     
     return pd.DataFrame(results), scenarios, current_home_value
+
+
+def run_monte_carlo(
+    num_simulations: int,
+    annual_invest_return: float,
+    historical_scale: float,
+    annual_home_appreciation: float,
+    initial_rent: float,
+    annual_rent_increase: float,
+    monthly_budget_base: float,
+    annual_budget_increase: float,
+    view_end_year: int = 30
+) -> dict:
+    """
+    Run multiple random shuffles of historical returns to determine win percentages.
+    
+    Args:
+        num_simulations: Number of random simulations to run (e.g., 200)
+        ... (same parameters as run_simulation)
+        view_end_year: Which year to compare at (default 30)
+    
+    Returns:
+        Dict with scenario names as keys and win percentages as values
+        Also includes 'total_simulations' count
+    
+    MODIFICATION GUIDE:
+    - To change what metric determines the winner, modify the winner calculation
+    - To add more statistics (median, std dev), track values in lists
+    """
+    wins = {
+        "30-Year Mortgage": 0,
+        "15-Year Mortgage": 0,
+        "5-Year Payoff": 0,
+        "Rent Only": 0
+    }
+    
+    historical_values = list(SP500_HISTORICAL.values())
+    
+    for _ in range(num_simulations):
+        # Create a new random shuffle
+        shuffled_values = historical_values.copy()
+        random.shuffle(shuffled_values)
+        shuffled_returns = {
+            START_YEAR + i + 1: val for i, val in enumerate(shuffled_values)
+        }
+        
+        # Run simulation
+        df, scenarios, final_home_value = run_simulation(
+            market_mode="Historical Random",
+            annual_invest_return=annual_invest_return,
+            historical_scale=historical_scale,
+            annual_home_appreciation=annual_home_appreciation,
+            initial_rent=initial_rent,
+            annual_rent_increase=annual_rent_increase,
+            monthly_budget_base=monthly_budget_base,
+            annual_budget_increase=annual_budget_increase,
+            shuffled_returns=shuffled_returns
+        )
+        
+        # Determine winner at view_end_year by Net Worth
+        target_year = START_YEAR + view_end_year
+        row = df[df["Year"] == target_year].iloc[0] if target_year in df["Year"].values else df.iloc[-1]
+        
+        net_worths = {
+            "30-Year Mortgage": row["30-Year Mortgage"],
+            "15-Year Mortgage": row["15-Year Mortgage"],
+            "5-Year Payoff": row["5-Year Payoff"],
+            "Rent Only": row["Rent Only"]
+        }
+        
+        winner = max(net_worths, key=net_worths.get)
+        wins[winner] += 1
+    
+    # Convert to percentages
+    results = {
+        scenario: (count / num_simulations) * 100
+        for scenario, count in wins.items()
+    }
+    results["total_simulations"] = num_simulations
+    
+    return results

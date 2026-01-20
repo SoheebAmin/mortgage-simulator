@@ -176,7 +176,8 @@ def build_main_comparison_chart(
 
 def build_capital_vs_value_chart(capital_df: pd.DataFrame) -> go.Figure:
     """
-    Build bar chart comparing capital invested vs final investment value.
+    Build bar chart comparing capital invested vs final stock portfolio value.
+    Shows how much money was put in vs what it grew to.
     
     Args:
         capital_df: DataFrame with columns: Scenario, Total Capital Invested, Final Investment Value
@@ -186,28 +187,67 @@ def build_capital_vs_value_chart(capital_df: pd.DataFrame) -> go.Figure:
     """
     fig = go.Figure()
     
+    scenarios = capital_df['Scenario'].tolist()
+    capital_in = capital_df['Total Capital Invested'].tolist()
+    final_value = capital_df['Final Investment Value'].tolist()
+    
+    # Create x positions for grouped bars
+    x_positions = list(range(len(scenarios)))
+    bar_width = 0.25  # Thin bars
+    
     fig.add_trace(go.Bar(
-        name='Capital Invested',
-        x=capital_df['Scenario'],
-        y=capital_df['Total Capital Invested'],
-        marker_color='#95a5a6',
-        hovertemplate="<b>%{x}</b><br>Capital Invested: $%{y:,.0f}<extra></extra>"
+        name='💵 Capital Invested',
+        x=[x - bar_width/2 for x in x_positions],
+        y=capital_in,
+        width=bar_width,
+        marker_color='#6b7280',  # Gray
+        hovertemplate="<b>%{customdata}</b><br>Money Put In: $%{y:,.0f}<extra></extra>",
+        customdata=scenarios
     ))
     
     fig.add_trace(go.Bar(
-        name='Final Investment Value',
-        x=capital_df['Scenario'],
-        y=capital_df['Final Investment Value'],
-        marker_color='#2ecc71',
-        hovertemplate="<b>%{x}</b><br>Final Value: $%{y:,.0f}<extra></extra>"
+        name='📈 Final Stock Value',
+        x=[x + bar_width/2 for x in x_positions],
+        y=final_value,
+        width=bar_width,
+        marker_color='#10b981',  # Green
+        hovertemplate="<b>%{customdata}</b><br>What It Grew To: $%{y:,.0f}<extra></extra>",
+        customdata=scenarios
     ))
+    
+    # Add gain labels on top of the green bars
+    for i, (cap, val) in enumerate(zip(capital_in, final_value)):
+        gain = val - cap
+        gain_pct = (gain / cap * 100) if cap > 0 else 0
+        fig.add_annotation(
+            x=x_positions[i] + bar_width/2,
+            y=val,
+            text=f"+{gain_pct:.0f}%",
+            showarrow=False,
+            yshift=12,
+            font=dict(size=11, color='#10b981', weight='bold')
+        )
     
     fig.update_layout(
         barmode='group',
-        height=400,
-        margin=dict(l=0, r=0, t=40, b=0),
+        height=350,
+        margin=dict(l=0, r=0, t=50, b=0),
         yaxis_tickformat="$,.0f",
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="center", x=0.5)
+        yaxis_title="Value ($)",
+        xaxis=dict(
+            tickmode='array',
+            tickvals=x_positions,
+            ticktext=scenarios,
+            tickfont=dict(size=11)
+        ),
+        legend=dict(
+            orientation="h", 
+            yanchor="bottom", 
+            y=1.02, 
+            xanchor="center", 
+            x=0.5
+        ),
+        bargap=0.5,  # Gap between scenario groups
     )
     
     return fig
