@@ -100,13 +100,16 @@ def build_main_comparison_chart(
         else:
             label_suffix = ""
         
+        # Different line widths so overlapping lines are both visible
+        line_widths = {"5-Year Payoff": 5, "15-Year Mortgage": 4, "30-Year Mortgage": 3, "Rent Only": 2}
         fig.add_trace(go.Scatter(
             x=df["Year"],
             y=y_data,
             mode='lines+markers',
             name=scenario,
-            line=dict(color=SCENARIO_COLORS[scenario], width=3),
+            line=dict(color=SCENARIO_COLORS[scenario], width=line_widths.get(scenario, 3)),
             marker=dict(size=8),
+            opacity=0.85,  # Slight transparency so overlapping lines show through
             hovertemplate=f"<b>{scenario}</b><br>{metric_choice}{label_suffix}: $%{{y:,.0f}}<extra></extra>"
         ))
     
@@ -333,6 +336,9 @@ def build_annual_investment_chart(
     
     fig = go.Figure()
     
+    # Different line widths so overlapping lines are both visible
+    line_widths = {"5-Year Payoff": 4, "15-Year Mortgage": 3, "30-Year Mortgage": 2, "Rent Only": 2}
+    
     for scenario in scenario_order:
         values = yearly_invest[scenario]
         fig.add_trace(go.Scatter(
@@ -340,8 +346,9 @@ def build_annual_investment_chart(
             y=values[:len(yearly_labels)],  # Match lengths
             mode='lines+markers',
             name=scenario,
-            line=dict(color=SCENARIO_COLORS[scenario], width=2),
-            marker=dict(size=5),
+            line=dict(color=SCENARIO_COLORS[scenario], width=line_widths.get(scenario, 2)),
+            marker=dict(size=6),
+            opacity=0.85,  # Slight transparency so overlapping lines show through
             hovertemplate=f"<b>{scenario}</b><br>%{{x}}<br>Annual Investment: $%{{y:,.0f}}<extra></extra>"
         ))
     
