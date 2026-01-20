@@ -121,13 +121,23 @@ def main():
                 "Metric:",
                 ["Net Worth", "Home Equity", "Stocks Value", "Total Cash Invested"],
                 horizontal=False,
-                label_visibility="collapsed"
+                label_visibility="collapsed",
+                help="Net Worth = Stocks + Home Equity. Home Equity = Home Value - Remaining Mortgage. Stocks Value = Investment portfolio value. Total Cash Invested = All money put in (housing + investments)."
             )
+            # Metric explanations
+            metric_help = {
+                "Net Worth": "Stocks + Home Equity (total wealth)",
+                "Home Equity": "Home Value minus remaining mortgage",
+                "Stocks Value": "Investment portfolio value only",
+                "Total Cash Invested": "All money spent (ranked by ROI %)"
+            }
+            st.caption(f"ℹ️ {metric_help[metric_choice]}")
         with ctrl_cols[1]:
             view_mode = st.radio(
                 "View:",
                 ["Total", "Yearly"],
-                horizontal=False
+                horizontal=False,
+                help="Total = Cumulative value over time. Yearly = Year-over-year change."
             )
     
     with col_right:

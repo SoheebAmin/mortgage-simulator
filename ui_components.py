@@ -481,13 +481,19 @@ def render_key_insights(
     high_appreciation = home_appreciation >= 0.04
     low_appreciation = home_appreciation < 0.03
     
-    # Market mode description
+    # Market mode description and impact analysis
     if market_mode == "Flat Assumption":
         market_desc = f"a flat {market_return}% annual return"
+        market_mode_impact = "Flat returns favor early investors (30-Year) since every year compounds equally."
+        market_mode_short = "Flat"
     elif market_mode == "Historical Mapping":
         market_desc = f"historical S&P 500 returns (1995-2024) scaled to average {market_return}%"
+        market_mode_impact = "Historical mapping uses real market volatility - early years (1995-2000) had strong gains, which can favor early investors. But the 2000-2002 crash and 2008 recession hurt early large investments."
+        market_mode_short = "Historical"
     else:  # Historical Random
         market_desc = f"randomized historical returns averaging {market_return}%"
+        market_mode_impact = "Random shuffling means timing is unpredictable - results vary each shuffle. Early payoff scenarios benefit from reduced sequence-of-returns risk."
+        market_mode_short = "Random"
     
     st.markdown("## 🔑 Key Insights")
     
@@ -510,16 +516,24 @@ def render_key_insights(
             st.markdown("**Why This Scenario Wins:**")
             reasons = []
             
+            # Market mode specific insight
+            if market_mode == "Historical Mapping":
+                reasons.append(f"• **Historical mapping ({market_mode_short})** - early 2000s crash hurts early investors; 5-Year avoids this by investing later")
+            elif market_mode == "Historical Random":
+                reasons.append(f"• **Random market timing ({market_mode_short})** - unpredictable returns favor debt-free flexibility")
+            elif market_mode == "Flat Assumption" and low_market:
+                reasons.append(f"• **Flat {market_return}% return** - steady low returns make guaranteed interest savings more valuable")
+            
             if low_market:
                 reasons.append(f"• **Low market return ({market_return}%)** - close to mortgage rate ({RATE_15YR*100:.1f}%), so avoiding interest is valuable")
             elif medium_market:
-                reasons.append(f"• **Moderate market return ({market_return}%)** - not high enough to overcome early investment advantage of other scenarios")
+                reasons.append(f"• **Moderate market return ({market_return}%)** - not high enough to overcome 25-year investing window")
             
             if high_post_payoff:
                 reasons.append(f"• **High post-payoff budget (${post_payoff_annual:,.0f}/yr)** - aggressive investing for 25 years after payoff")
             
             if post_payoff_growing:
-                reasons.append(f"• **Growing post-payoff budget (+{post_payoff_budget_increase*100:.1f}%/yr)** - increasing investment capacity over time")
+                reasons.append(f"• **Growing post-payoff budget (+{post_payoff_budget_increase*100:.1f}%/yr)** - compounding budget growth over 25 years")
             
             if high_appreciation:
                 reasons.append(f"• **Strong home appreciation ({home_appreciation*100:.1f}%)** - equity grows faster, benefiting early ownership")
@@ -555,6 +569,14 @@ def render_key_insights(
             st.markdown("**Why This Scenario Wins:**")
             reasons = []
             
+            # Market mode specific insight
+            if market_mode == "Historical Mapping":
+                reasons.append(f"• **Historical mapping** - early investing catches 1995-2000 gains, then 15 post-payoff years catch 2010s bull market")
+            elif market_mode == "Historical Random":
+                reasons.append(f"• **Random market timing** - balanced approach hedges against bad early sequences")
+            elif market_mode == "Flat Assumption":
+                reasons.append(f"• **Flat {market_return}% return** - consistent returns reward balanced investment timeline")
+            
             reasons.append(f"• **Lower interest rate ({RATE_15YR*100:.1f}% vs {RATE_30YR*100:.1f}%)** - saves ${scenarios['30-Year Mortgage']['total_interest'] - scenarios['15-Year Mortgage']['total_interest']:,.0f} in interest")
             
             if medium_market:
@@ -589,6 +611,14 @@ def render_key_insights(
         with col1:
             st.markdown("**Why This Scenario Wins:**")
             reasons = []
+            
+            # Market mode specific insight
+            if market_mode == "Historical Mapping":
+                reasons.append(f"• **Historical mapping** - 1995-2000 bull market boosts early investments significantly")
+            elif market_mode == "Historical Random":
+                reasons.append(f"• **Random market timing** - with this shuffle, early years got favorable returns")
+            elif market_mode == "Flat Assumption":
+                reasons.append(f"• **Flat {market_return}% return** - consistent high returns maximize early investment compounding")
             
             if high_market:
                 reasons.append(f"• **High market return ({market_return}%)** - significantly above mortgage rate ({RATE_30YR*100:.1f}%), so investing beats paying down debt")
@@ -635,6 +665,14 @@ def render_key_insights(
             st.markdown("**Why This Scenario Wins (Unusual!):**")
             reasons = []
             
+            # Market mode specific insight
+            if market_mode == "Historical Mapping":
+                reasons.append(f"• **Historical mapping** - 1995-2000 gains on full down payment investment compound heavily")
+            elif market_mode == "Historical Random":
+                reasons.append(f"• **Random market timing** - this shuffle favored large early lump-sum investment")
+            elif market_mode == "Flat Assumption":
+                reasons.append(f"• **Flat {market_return}% return** - consistent high returns maximize down payment compounding")
+            
             if high_market:
                 reasons.append(f"• **Very high market return ({market_return}%)** - investing down payment beats equity growth")
             
@@ -672,11 +710,12 @@ def render_key_insights(
     # SETTINGS SUMMARY
     # =========================================================================
     with st.expander("📊 Current Settings Summary"):
+        st.caption(f"**Growth Mode Impact:** {market_mode_impact}")
         col1, col2, col3 = st.columns(3)
         with col1:
             st.markdown(f"""
             **Market Assumptions:**
-            - Mode: {market_mode}
+            - Mode: **{market_mode}**
             - Return: {market_return}%/yr
             - Home Appreciation: {home_appreciation*100:.1f}%/yr
             """)
