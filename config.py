@@ -91,7 +91,7 @@ HISTORICAL_AVG = sum(SP500_HISTORICAL.values()) / len(SP500_HISTORICAL)  # ~10.4
 SLIDER_DEFAULTS = {
     # Market return: -10% allows depression-level scenarios (1929-1932 had -40% years)
     # Home appreciation: -5% allows 2008-style crash scenarios
-    "market_return": {"min": -10.0, "max": 12.0, "default": 10.4, "step": 0.1},
+    "market_return": {"min": -10.0, "max": 15.0, "default": 10.4, "step": 0.1},
     "home_appreciation": {"min": -5.0, "max": 6.0, "default": 3.8, "step": 0.1},
     "initial_rent": {"min": 2500, "max": 4000, "default": 3200, "step": 50},
     "rent_increase": {"min": 2.0, "max": 5.0, "default": 3.5, "step": 0.1},

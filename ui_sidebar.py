@@ -106,7 +106,7 @@ def render_sidebar() -> UserInputs:
         with col1:
             st.caption("Shuffled historical returns")
         with col2:
-            if st.button("🔀", help="Click to shuffle years randomly and see a different sequence of returns"):
+            if st.button("🔀", help="Historic years shuffled randomly"):
                 st.session_state.random_seed = random.randint(0, 999999)
                 st.rerun()
         
@@ -138,6 +138,10 @@ def render_sidebar() -> UserInputs:
     if market_mode != "Flat Assumption":
         shift = market_return - HISTORICAL_AVG
         st.sidebar.caption(f"Shift: {shift:+.1f}% applied to each historical year")
+        # Show sample adjusted returns for verification
+        sample_years = [1995, 2008, 2020]  # Best, worst, recent
+        samples = [f"{yr}: {SP500_HISTORICAL[yr]:+.0f}% → {SP500_HISTORICAL[yr] + shift:+.0f}%" for yr in sample_years]
+        st.sidebar.caption(f"Sample: {', '.join(samples)}")
     
     s = SLIDER_DEFAULTS["home_appreciation"]
     home_appreciation = st.sidebar.slider(
