@@ -152,29 +152,47 @@ If the renter's budget can't cover rent (happens with high rent growth over time
 ## File Structure
 
 ```
-app.py              - Entry point, page layout, section composition
-config.py           - Constants: rates, defaults, colors, historical S&P data
-simulation.py       - Monthly simulation loop, scenario logic
-ui_sidebar.py       - All sidebar controls, returns UserInputs dataclass
-ui_charts.py        - Plotly chart builders
-ui_components.py    - Winner cards, insights text, breakdown tables
+├── app.py                     Entry point, page layout, section composition
+├── config.py                  Constants: rates, defaults, colors, historical S&P data
+├── requirements.txt           Python dependencies
+├── README.md                  This file
+│
+├── core/
+│   ├── __init__.py
+│   └── simulation.py          Monthly simulation loop, scenario logic
+│
+├── ui/
+│   ├── __init__.py
+│   ├── sidebar.py             All sidebar controls, returns UserInputs dataclass
+│   ├── charts.py              Plotly chart builders
+│   └── components.py          Winner cards, insights text, breakdown tables
+│
+├── docs/
+│   └── assumptions.md         Model assumptions and methodology notes
+│
+├── scripts/
+│   ├── calculate_baseline.py  Utility for calculating baseline payments
+│   └── mortgage_comparison_engine.py
+│
+└── deprecated/
+    └── mortgage_app.py        Original monolithic app (kept for reference)
 ```
 
 ### config.py
 All hardcoded values live here. Mortgage rates, default slider ranges, property costs, scenario colors, historical S&P 500 returns by year.
 
-### simulation.py
+### core/simulation.py
 `run_simulation()` is the main function. Takes all user inputs, runs the 360-month loop, returns a DataFrame with monthly data and final scenario states.
 
 `get_annual_return()` handles the three market modes and applies historical shifts.
 
-### ui_sidebar.py
+### ui/sidebar.py
 `render_sidebar()` builds all controls and returns a `UserInputs` dataclass. Add new sliders here.
 
-### ui_charts.py
+### ui/charts.py
 Each chart has its own builder function. Returns Plotly Figure objects. Modify chart appearance here.
 
-### ui_components.py
+### ui/components.py
 `render_winner_cards()` builds the four ranking cards.
 `render_key_insights()` generates the dynamic analysis text.
 `render_capital_breakdown_table()` builds the data table.
@@ -206,11 +224,11 @@ Single appreciation rate. Home values grow steadily; no housing market volatilit
 
 Fixed rent growth rate. Real rent can spike or stay flat unpredictably.
 
-No life events. Job loss, medical costs, divorce, inheritance are not modeled.
-
 No transaction costs on investments. Real brokerages charge fees and spreads.
 
 No refinancing. Mortgage rates are locked for the life of the loan.
+
+No dividend return rates are modeled.
 
 ## Data Sources
 

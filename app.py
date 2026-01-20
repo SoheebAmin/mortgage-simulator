@@ -6,8 +6,8 @@ AI ASSISTANT GUIDE - THIS FILE OVERVIEW:
 =============================================================================
 This is the main orchestration file. It:
 1. Sets up the Streamlit page config
-2. Renders the sidebar (ui_sidebar.py)
-3. Runs the simulation (simulation.py)
+2. Renders the sidebar (ui/sidebar.py)
+3. Runs the simulation (core/simulation.py)
 4. Composes the main page layout using charts and components
 
 WHEN TO MODIFY THIS FILE:
@@ -17,19 +17,25 @@ WHEN TO MODIFY THIS FILE:
 
 FOR OTHER CHANGES, LOOK IN:
 - config.py: Constants, rates, defaults, colors
-- simulation.py: Core calculation logic
-- ui_sidebar.py: Sidebar controls
-- ui_charts.py: Chart appearance and data
-- ui_components.py: Cards, insights, tables
+- core/simulation.py: Core calculation logic
+- ui/sidebar.py: Sidebar controls
+- ui/charts.py: Chart appearance and data
+- ui/components.py: Cards, insights, tables
 =============================================================================
 
-FILE STRUCTURE SUMMARY:
-├── config.py          - All constants and configuration
-├── simulation.py      - Core simulation engine
-├── ui_sidebar.py      - Sidebar controls (returns UserInputs)
-├── ui_charts.py       - Plotly chart builders
-├── ui_components.py   - UI components (cards, insights, tables)
-└── app.py             - THIS FILE (main entry point)
+FILE STRUCTURE:
+├── app.py                 - THIS FILE (main entry point)
+├── config.py              - All constants and configuration
+├── core/
+│   └── simulation.py      - Core simulation engine
+├── ui/
+│   ├── sidebar.py         - Sidebar controls (returns UserInputs)
+│   ├── charts.py          - Plotly chart builders
+│   └── components.py      - UI components (cards, insights, tables)
+├── docs/
+│   └── assumptions.md     - Model assumptions documentation
+├── scripts/               - Utility scripts
+└── deprecated/            - Old code kept for reference
 =============================================================================
 """
 
@@ -43,16 +49,16 @@ st.set_page_config(
 )
 
 # Now import everything else
-from simulation import run_simulation, run_monte_carlo
-from ui_sidebar import render_sidebar
-from ui_charts import (
+from core.simulation import run_simulation, run_monte_carlo
+from ui.sidebar import render_sidebar
+from ui.charts import (
     build_main_comparison_chart,
     build_capital_vs_value_chart,
     build_annual_investment_chart,
     INTERACTIVE_CHART_CONFIG,
     STATIC_CHART_CONFIG
 )
-from ui_components import (
+from ui.components import (
     render_header,
     render_winner_cards,
     render_key_insights,
