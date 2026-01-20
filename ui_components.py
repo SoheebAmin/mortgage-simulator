@@ -26,7 +26,7 @@ from config import (
 # =============================================================================
 # RANKING LABELS
 # =============================================================================
-RANK_LABELS = {1: "🏆 1st", 2: "🥈 2nd", 3: "🥉 3rd", 4: "4th"}
+RANK_LABELS = {1: "1st", 2: "2nd", 3: "3rd", 4: "4th"}
 
 
 def render_scenario_card(
@@ -93,10 +93,9 @@ def render_scenario_card(
             "title_color": "#ffffff",
             "label_color": "#f0e6d2",
             "value_color": "#ffffff",
-            "rank_text": "🏆 WINNER",
+            "rank_text": "WINNER",
             "rank_color": "#fff9e6",
-            "detail_color": "#f0e6d2",
-            "medal": "🏆"
+            "detail_color": "#f0e6d2"
         },
         2: {
             "bg": "linear-gradient(135deg, #4a4a4a 0%, #8a8a8a 50%, #4a4a4a 100%)",
@@ -104,10 +103,9 @@ def render_scenario_card(
             "title_color": "#ffffff",
             "label_color": "#e0e0e0",
             "value_color": "#ffffff",
-            "rank_text": f"🥈 2nd → {behind_display} behind",
+            "rank_text": f"2nd - {behind_display} behind",
             "rank_color": "#e8e8e8",
-            "detail_color": "#d0d0d0",
-            "medal": "🥈"
+            "detail_color": "#d0d0d0"
         },
         3: {
             # Bronze: True bronze/copper brown - distinct from gold (more orange) and red
@@ -116,10 +114,9 @@ def render_scenario_card(
             "title_color": "#ffffff",
             "label_color": "#f5e6d3",
             "value_color": "#ffffff",
-            "rank_text": f"🥉 3rd → {behind_display} behind",
+            "rank_text": f"3rd - {behind_display} behind",
             "rank_color": "#ffe4c4",
-            "detail_color": "#deb887",
-            "medal": "🥉"
+            "detail_color": "#deb887"
         },
         4: {
             # Red: Darker, more maroon - clearly "loser" territory
@@ -128,10 +125,9 @@ def render_scenario_card(
             "title_color": "#ffffff",
             "label_color": "#fecaca",
             "value_color": "#ffffff",
-            "rank_text": f"4th → {behind_display} behind",
+            "rank_text": f"4th - {behind_display} behind",
             "rank_color": "#fca5a5",
-            "detail_color": "#f87171",
-            "medal": ""
+            "detail_color": "#f87171"
         }
     }
     
@@ -882,11 +878,11 @@ def render_monte_carlo_results(win_percentages: dict, view_end_year: int):
         with cols[i]:
             # Trophy for highest, medal for others
             if i == 0 and pct > 0:
-                medal = "🏆"
+                medal = "1st"
             elif i == 1 and pct > 0:
-                medal = "🥈"
+                medal = "2nd"
             elif i == 2 and pct > 0:
-                medal = "🥉"
+                medal = "3rd"
             else:
                 medal = ""
             
@@ -944,7 +940,7 @@ def render_historical_mapping_table(market_mode: str, market_return: float, hist
     elif market_mode == "Historical Random" and shuffled_returns:
         with st.expander("Shuffled Historical Returns (Random Sequence)"):
             st.markdown(f"**Scaling Factor:** {historical_scale:.2f}x (to achieve {market_return}% average)")
-            st.caption("Click 🔀 in sidebar to shuffle again and see different outcomes!")
+            st.caption("Click the shuffle button in sidebar to see different outcomes!")
             
             mapping_data = []
             for sim_year in range(2026, 2056):

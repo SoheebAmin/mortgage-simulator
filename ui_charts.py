@@ -208,21 +208,21 @@ def build_capital_vs_value_chart(capital_df: pd.DataFrame, value_type: str = "Ne
         final_value = stocks
         capital_in = stock_capital  # Only stock contributions
         value_label = "Final Stocks Value"
-        capital_label = "💵 Stock Capital"
+        capital_label = "Stock Capital"
         bar_color = '#10b981'  # Green
         hover_text = "Stock Portfolio"
     elif "Home Equity" in value_type:
         final_value = equity
         capital_in = housing_capital  # Only housing costs
         value_label = "Home Equity"
-        capital_label = "💵 Housing Capital"
+        capital_label = "Housing Capital"
         bar_color = '#3b82f6'  # Blue
         hover_text = "Home Equity"
     else:  # Net Worth (Stocks + Equity)
         final_value = [s + e for s, e in zip(stocks, equity)]
         capital_in = [sc + hc for sc, hc in zip(stock_capital, housing_capital)]  # Total capital
         value_label = "Net Worth"
-        capital_label = "💵 Total Capital"
+        capital_label = "Total Capital"
         bar_color = '#8b5cf6'  # Purple
         hover_text = "Net Worth (Stocks + Equity)"
     

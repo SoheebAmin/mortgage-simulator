@@ -196,7 +196,7 @@ def main():
     # SECTION 3: Capital Invested vs Final Value
     # --------------------------------------------------------------------------
     st.markdown("<br><br>", unsafe_allow_html=True)  # Add spacing
-    st.markdown("## 💰 Capital Invested vs Final Value")
+    st.markdown("## Capital Invested vs Final Value")
     
     # Toggle for what to show in the chart
     value_type = st.radio(
@@ -211,14 +211,14 @@ def main():
     fig2 = build_capital_vs_value_chart(capital_df, value_type)
     st.plotly_chart(fig2, use_container_width=True, config=STATIC_CHART_CONFIG)
     
-    st.subheader("📋 Detailed Breakdown")
+    st.subheader("Detailed Breakdown")
     # Table already rendered by render_capital_breakdown_table above
     
     # --------------------------------------------------------------------------
     # SECTION 4: Annual Investment Chart
     # --------------------------------------------------------------------------
     st.markdown("<br>", unsafe_allow_html=True)  # Add spacing
-    st.markdown("## 📅 Annual Investment by Scenario")
+    st.markdown("## Annual Investment by Scenario")
     st.caption("🖱️ Scroll to zoom • Drag to pan • Double-click to reset")
     
     fig3 = build_annual_investment_chart(

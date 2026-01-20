@@ -191,7 +191,7 @@ def render_sidebar() -> UserInputs:
     # ==========================================================================
     # HOUSING/INVESTMENT BUDGET (Annual)
     # ==========================================================================
-    st.sidebar.subheader("💵 Housing/Investment Budget")
+    st.sidebar.subheader("Housing/Investment Budget")
     
     # Convert defaults to annual
     min_annual = int(MIN_BUDGET * 12)  # ~$55,524/year
@@ -256,7 +256,7 @@ def render_sidebar() -> UserInputs:
     # ==========================================================================
     # VIEW RANGE (which years to compare)
     # ==========================================================================
-    st.sidebar.subheader("📅 View Range")
+    st.sidebar.subheader("View Range")
     
     view_range = st.sidebar.slider(
         "Compare Years",
