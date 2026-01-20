@@ -26,7 +26,7 @@ from config import (
 # =============================================================================
 # RANKING LABELS
 # =============================================================================
-RANK_LABELS = {1: "1st", 2: "2nd", 3: "3rd", 4: "4th"}
+RANK_LABELS = {1: "🏆 1st", 2: "🥈 2nd", 3: "🥉 3rd", 4: "4th"}
 
 
 def render_scenario_card(
@@ -93,7 +93,7 @@ def render_scenario_card(
             "title_color": "#ffffff",
             "label_color": "#f0e6d2",
             "value_color": "#ffffff",
-            "rank_text": "WINNER",
+            "rank_text": "🏆 WINNER",
             "rank_color": "#fff9e6",
             "detail_color": "#f0e6d2"
         },
@@ -103,7 +103,7 @@ def render_scenario_card(
             "title_color": "#ffffff",
             "label_color": "#e0e0e0",
             "value_color": "#ffffff",
-            "rank_text": f"2nd - {behind_display} behind",
+            "rank_text": f"🥈 2nd - {behind_display} behind",
             "rank_color": "#e8e8e8",
             "detail_color": "#d0d0d0"
         },
@@ -114,7 +114,7 @@ def render_scenario_card(
             "title_color": "#ffffff",
             "label_color": "#f5e6d3",
             "value_color": "#ffffff",
-            "rank_text": f"3rd - {behind_display} behind",
+            "rank_text": f"🥉 3rd - {behind_display} behind",
             "rank_color": "#ffe4c4",
             "detail_color": "#deb887"
         },
@@ -878,11 +878,11 @@ def render_monte_carlo_results(win_percentages: dict, view_end_year: int):
         with cols[i]:
             # Trophy for highest, medal for others
             if i == 0 and pct > 0:
-                medal = "1st"
+                medal = "🏆"
             elif i == 1 and pct > 0:
-                medal = "2nd"
+                medal = "🥈"
             elif i == 2 and pct > 0:
-                medal = "3rd"
+                medal = "🥉"
             else:
                 medal = ""
             
