@@ -160,17 +160,23 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
     elif metric_choice == "Stocks Value":
         for name in all_values:
             scenario_values[name] = all_values[name]["stocks"]
-    elif metric_choice == "Return %" or metric_choice == "Total Cash Invested":
-        # For this metric, rank by return % (best ROI wins)
-        is_percentage_metric = True
+    elif metric_choice == "Total Cash Invested":
+        # Show capital as main value, but RANK by return % (best ROI wins)
         for name in all_values:
-            scenario_values[name] = all_values[name]["return_pct"]
+            scenario_values[name] = all_values[name]["capital"]
     
     # Calculate rankings
-    sorted_scenarios = sorted(scenario_values.items(), key=lambda x: x[1], reverse=True)
-    rankings = {name: rank + 1 for rank, (name, _) in enumerate(sorted_scenarios)}
-    winner = sorted_scenarios[0][0]
-    winner_value = sorted_scenarios[0][1]
+    if metric_choice == "Total Cash Invested":
+        # For Total Cash Invested, rank by ROI (best return % wins), not by amount invested
+        sorted_by_roi = sorted(all_values.items(), key=lambda x: x[1]["return_pct"], reverse=True)
+        rankings = {name: rank + 1 for rank, (name, _) in enumerate(sorted_by_roi)}
+        winner = sorted_by_roi[0][0]
+        winner_value = scenario_values[winner]
+    else:
+        sorted_scenarios = sorted(scenario_values.items(), key=lambda x: x[1], reverse=True)
+        rankings = {name: rank + 1 for rank, (name, _) in enumerate(sorted_scenarios)}
+        winner = sorted_scenarios[0][0]
+        winner_value = sorted_scenarios[0][1]
     
     def build_details(name: str, metric: str) -> list:
         """Build relevant detail lines based on selected metric."""
@@ -198,11 +204,10 @@ def render_winner_cards(df: pd.DataFrame, scenarios: dict, view_end_year: int = 
                 gain = v["stocks"] - v["capital"]
             details.append(("Net Worth", v["net_worth"], "#60a5fa"))
         
-        elif metric == "Total Cash Invested" or metric == "Return %":
-            # Show capital invested, net worth, and growth
-            details.append(("Capital In", v["capital"], "#9ca3af"))
+        elif metric == "Total Cash Invested":
+            # Show ROI % first (winner criteria), then net worth
+            details.append(("Return", v["return_pct"], "#4ade80" if v["return_pct"] > 0 else "#ef4444"))
             details.append(("Net Worth", v["net_worth"], "#60a5fa"))
-            details.append(("Growth", v["growth"], "#4ade80" if v["growth"] > 0 else "#ef4444"))
         
         return details
     

@@ -50,13 +50,6 @@ METRIC_COLUMNS = {
         "5-Year Payoff": "5yr_capital",
         "Rent Only": "rent_capital",
     },
-    "Return %": {
-        # For chart, show capital invested over time (cards show the actual return %)
-        "30-Year Mortgage": "30yr_capital",
-        "15-Year Mortgage": "15yr_capital",
-        "5-Year Payoff": "5yr_capital",
-        "Rent Only": "rent_capital",
-    },
 }
 
 
