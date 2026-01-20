@@ -519,8 +519,14 @@ def render_capital_breakdown_table(scenarios: dict, final_home_value: float):
     Returns:
         DataFrame for display (also renders it)
     """
+    # Order: 5-Year, 15-Year, 30-Year, Rent Only (matches cards)
+    scenario_order = ["5-Year Payoff", "15-Year Mortgage", "30-Year Mortgage", "Rent Only"]
+    
     capital_data = []
-    for name, s in scenarios.items():
+    for name in scenario_order:
+        if name not in scenarios:
+            continue
+        s = scenarios[name]
         if name == "Rent Only":
             capital_data.append({
                 "Scenario": name,

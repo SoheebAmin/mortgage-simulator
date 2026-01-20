@@ -299,12 +299,9 @@ def build_annual_investment_chart(
     - To change how investments are calculated per scenario, modify the loop below
     - This is a simplified view - actual simulation may differ slightly
     """
-    yearly_invest = {
-        "30-Year Mortgage": [],
-        "15-Year Mortgage": [],
-        "5-Year Payoff": [],
-        "Rent Only": []
-    }
+    # Order: 5-Year, 15-Year, 30-Year, Rent Only (matches cards)
+    scenario_order = ["5-Year Payoff", "15-Year Mortgage", "30-Year Mortgage", "Rent Only"]
+    yearly_invest = {s: [] for s in scenario_order}
     yearly_labels = []
     est_payoff_years = 5  # 5-Year scenario pays off in exactly 5 years
     
@@ -316,7 +313,7 @@ def build_annual_investment_chart(
         yearly_labels.append(START_YEAR + year)
         year_budget = monthly_budget_base * ((1 + annual_budget_increase) ** (year - 1))
         
-        for scenario in yearly_invest.keys():
+        for scenario in scenario_order:
             if scenario == "Rent Only":
                 rent = initial_rent * ((1 + annual_rent_increase) ** (year - 1))
                 monthly_housing = rent + 25  # renter's insurance
@@ -336,7 +333,8 @@ def build_annual_investment_chart(
     
     fig = go.Figure()
     
-    for scenario, values in yearly_invest.items():
+    for scenario in scenario_order:
+        values = yearly_invest[scenario]
         fig.add_trace(go.Scatter(
             x=yearly_labels,
             y=values[:len(yearly_labels)],  # Match lengths

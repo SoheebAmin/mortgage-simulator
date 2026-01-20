@@ -139,14 +139,14 @@ def main():
         show_rent = sc_cols[3].checkbox("Rent", value=True)
         st.caption("🖱️ Scroll to zoom • Drag to pan • Double-click to reset")
     
-    # Build list of scenarios to show
+    # Build list of scenarios to show (order: 5-Year, 15-Year, 30-Year, Rent - matches cards)
     scenarios_to_show = []
-    if show_30yr:
-        scenarios_to_show.append("30-Year Mortgage")
-    if show_15yr:
-        scenarios_to_show.append("15-Year Mortgage")
     if show_5yr:
         scenarios_to_show.append("5-Year Payoff")
+    if show_15yr:
+        scenarios_to_show.append("15-Year Mortgage")
+    if show_30yr:
+        scenarios_to_show.append("30-Year Mortgage")
     if show_rent:
         scenarios_to_show.append("Rent Only")
     
